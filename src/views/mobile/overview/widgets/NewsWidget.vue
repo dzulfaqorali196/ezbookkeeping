@@ -85,6 +85,10 @@ onUnmounted(() => document.removeEventListener('visibilitychange', load));
     text-align: start;
 }
 
+.news-widget .news-item > span {
+    margin: 0;
+}
+
 .news-widget .news-item + .news-item {
     border-top: 1px solid var(--f7-list-item-border-color);
 }
