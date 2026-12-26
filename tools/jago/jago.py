@@ -274,7 +274,7 @@ def process(item, difi, state, config, dry):
             continue
         # Hutang baru dan belanja yang dibayarin orang tidak lewat Jago, sedangkan bayar hutang dan uang pinjaman dicatat sebagai transfer
         source, target = other.get('sourceAccountId'), other.get('destinationAccountId')
-        same = other['type'] == type_ and source not in difi.debts
+        same = other['type'] == type_ and source not in difi.debts and target not in difi.debts
         paid_debt = type_ == EXPENSE and other['type'] == TRANSFER and source == account and target in difi.debts
         borrowed = type_ == INCOME and other['type'] == TRANSFER and target == account and source in difi.debts
         if not (same or paid_debt or borrowed):

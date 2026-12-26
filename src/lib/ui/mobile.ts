@@ -90,6 +90,36 @@ export function createInlineColorPicker(containerEl: HTMLElement, value: ColorVa
     });
 }
 
+interface ClosableModal {
+    close(): unknown;
+}
+
+interface CloseWatcher {
+    onclose: (() => void) | null;
+    destroy(): void;
+}
+
+const modalCloseWatchers: Map<ClosableModal, CloseWatcher> = new Map();
+
+// The back button of Android closes the open sheet instead of leaving the page or the app
+export function watchModalCloseRequest(modal: ClosableModal, opened: boolean): void {
+    modalCloseWatchers.get(modal)?.destroy();
+    modalCloseWatchers.delete(modal);
+
+    const CloseWatcherClass = (window as { CloseWatcher?: new () => CloseWatcher }).CloseWatcher;
+
+    if (!opened || !CloseWatcherClass) {
+        return;
+    }
+
+    const closeWatcher = new CloseWatcherClass();
+    closeWatcher.onclose = () => {
+        modalCloseWatchers.delete(modal);
+        modal.close();
+    };
+    modalCloseWatchers.set(modal, closeWatcher);
+}
+
 export function isModalShowing(): number {
     return f7.$('.modal-in').length;
 }

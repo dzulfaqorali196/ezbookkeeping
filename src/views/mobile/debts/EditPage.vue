@@ -29,7 +29,7 @@
                     <div class="debt-edit-choices">
                         <f7-button small round :key="account.id" :text="account.name"
                                    :fill="account.id === debtAccountId" :tonal="account.id !== debtAccountId"
-                                   v-for="account in debtAccounts" @click="debtAccountId = account.id"></f7-button>
+                                   v-for="account in selectableDebtAccounts" @click="debtAccountId = account.id"></f7-button>
                         <f7-button small round outline icon-f7="plus" :text="tt('Someone New')" @click="openNewAccountSheet" v-if="action === DebtAction.Add"></f7-button>
                     </div>
                 </template>
@@ -124,6 +124,7 @@
                                    v-model:value="newAccountName"></f7-list-input>
                 </f7-list>
                 <div class="padding-horizontal padding-bottom">
+                    <div v-if="newAccountGroups.length > 1">{{ tt('Which group does it belong to?') }}</div>
                     <div class="debt-edit-choices margin-bottom" v-if="newAccountGroups.length > 1">
                         <f7-button small round :key="group.id" :text="group.name"
                                    :fill="group.id === newAccountGroupId" :tonal="group.id !== newAccountGroupId"
@@ -170,7 +171,7 @@ const props = defineProps<{
 }>();
 
 const { tt, formatAmountToLocalizedNumeralsWithCurrency, formatDateTimeToLongDate, getCategorizedAccountsWithDisplayBalance } = useI18n();
-const { showToast, showConfirm } = useI18nUIComponents();
+const { showToast, showConfirm, routeBackOnError } = useI18nUIComponents();
 const {
     action,
     source,
@@ -183,6 +184,7 @@ const {
     submitting,
     debtGroups,
     debtAccounts,
+    selectableDebtAccounts,
     debtAccount,
     moneyAccounts,
     moneyAccount,
@@ -208,6 +210,7 @@ const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
 
 const loading = ref<boolean>(true);
+const loadingError = ref<unknown | null>(null);
 const pageShown = ref<boolean>(false);
 const showAmountSheet = ref<boolean>(false);
 const showAccountSheet = ref<boolean>(false);
@@ -238,15 +241,25 @@ function openAmountSheetIfNeeded(): void {
 }
 
 function init(): void {
-    Promise.all([
+    const promises: Promise<unknown>[] = [
         accountsStore.loadAllAccounts({ force: false }),
         transactionCategoriesStore.loadAllCategories({ force: false }),
         transactionTemplatesStore.loadAllNormalTemplates({ force: false })
-    ]).then(() => {
+    ];
+
+    // A refresh of the previous page may still be running, it is rejected when nothing has changed
+    Promise.all(promises.map(promise => promise.catch(error => {
+        if (!error.isUpToDate) {
+            throw error;
+        }
+    }))).then(() => {
         setInitialValues(props.f7route.query);
         loading.value = false;
         openAmountSheetIfNeeded();
-    }).catch(showError);
+    }).catch(error => {
+        loadingError.value = error;
+        showError(error);
+    });
 }
 
 function openNewAccountSheet(): void {
@@ -281,6 +294,8 @@ function submit(): void {
 
         if (!amount.value) {
             showAmountSheet.value = true;
+        } else if (debtAccount.value && !usesMoneyAccount.value && source.value === DebtSource.Purchase) {
+            showCategorySheet.value = true;
         }
 
         return;
@@ -313,6 +328,7 @@ function saveAndGoBack(): void {
 
 function onPageAfterIn(): void {
     pageShown.value = true;
+    routeBackOnError(props.f7router, loadingError);
     openAmountSheetIfNeeded();
 }
 
@@ -340,8 +356,12 @@ init();
 .debt-edit-choices > .button {
     width: auto;
     max-width: 100%;
-    height: 38px;
-    padding-inline: 16px;
+    height: auto;
+    min-height: 38px;
+    padding: 8px 16px;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .debt-edit-list .item-title,

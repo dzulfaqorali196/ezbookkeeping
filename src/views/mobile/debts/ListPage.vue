@@ -17,8 +17,8 @@
         </f7-card>
 
         <div class="debt-main-buttons margin-horizontal">
-            <f7-button large fill round icon-f7="plus" :text="tt('Add a Debt')" href="/debt/add"></f7-button>
-            <f7-button large tonal round icon-f7="checkmark_alt" :text="tt('Pay a Debt')" href="/debt/add?action=pay" v-if="openDebtCount"></f7-button>
+            <f7-button large fill round icon-f7="plus" :text="tt('Add')" :aria-label="tt('Add a Debt')" href="/debt/add"></f7-button>
+            <f7-button large tonal round icon-f7="checkmark_alt" :text="tt('Pay')" :aria-label="tt('Pay a Debt')" href="/debt/add?action=pay" v-if="openDebtCount"></f7-button>
         </div>
 
         <template :key="group.id" v-for="group in groups">

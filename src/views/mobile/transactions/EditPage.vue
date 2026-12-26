@@ -242,9 +242,9 @@
                 </two-column-list-item-selection-sheet>
             </f7-list-item>
 
-            <f7-list-item class="transaction-edit-debt-hint" v-if="showDebtPaymentHint">
+            <f7-list-item class="transaction-edit-debt-hint" v-if="hintDebtAccountId">
                 <template #title>
-                    <div>{{ tt('This records a payment: your balance and the debt both go down.') }}</div>
+                    <div>{{ tt(transaction.type === TransactionType.Transfer ? 'This records a payment: your balance and the debt both go down.' : 'This records a purchase which was paid for you: the debt grows and it counts in the budget.') }}</div>
                     <f7-link class="margin-top-half" :text="tt('Add a new debt instead')" @click="addDebtInstead"></f7-link>
                 </template>
             </f7-list-item>
@@ -676,6 +676,8 @@ const transactionTemplatesStore = useTransactionTemplatesStore();
 const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser');
 const pictureInput = useTemplateRef<HTMLInputElement>('pictureInput');
 
+let pageLeft: boolean = false;
+
 const loadingError = ref<unknown | null>(null);
 const removingPictureId = ref<string | null>(null);
 const pastedText = ref<string>('');
@@ -738,11 +740,23 @@ const destinationAmountClass = computed<Record<string, boolean>>(() => {
     return classes;
 });
 
-const showDebtPaymentHint = computed<boolean>(() => mode.value === TransactionEditPageMode.Add
-    && pageTypeAndMode?.type === TransactionEditPageType.Transaction
-    && transaction.value.type === TransactionType.Transfer
-    && isDebtAccount(accountsStore.allAccountsMap[transaction.value.destinationAccountId])
-    && !isDebtAccount(accountsStore.allAccountsMap[transaction.value.sourceAccountId]));
+// The debt account of a new transaction which may have been meant as a new debt
+const hintDebtAccountId = computed<string>(() => {
+    if (mode.value !== TransactionEditPageMode.Add || pageTypeAndMode?.type !== TransactionEditPageType.Transaction) {
+        return '';
+    }
+
+    const { type, sourceAccountId, destinationAccountId } = transaction.value;
+    const fromDebt = isDebtAccount(accountsStore.allAccountsMap[sourceAccountId]);
+
+    if (type === TransactionType.Expense && fromDebt) {
+        return sourceAccountId;
+    } else if (type === TransactionType.Transfer && !fromDebt && isDebtAccount(accountsStore.allAccountsMap[destinationAccountId])) {
+        return destinationAccountId;
+    }
+
+    return '';
+});
 
 const transactionDisplayDate = computed<string>(() => {
     if (mode.value !== TransactionEditPageMode.View || !showTimeInDefaultTimezone.value) {
@@ -1039,7 +1053,7 @@ function init(): void {
                 if (fromTransaction) {
                     addByTemplateId.value = fromTransaction.id;
                 }
-            } else if (query['noTransactionDraft'] !== 'true' && (settingsStore.appSettings.autoSaveTransactionDraft === 'enabled' || settingsStore.appSettings.autoSaveTransactionDraft === 'confirmation') && transactionsStore.transactionDraft) {
+            } else if (query['noTransactionDraft'] !== 'true' && (settingsStore.appSettings.autoSaveTransactionDraft === 'enabled' || settingsStore.appSettings.autoSaveTransactionDraft === 'confirmation') && transactionsStore.transactionDraft && (!initOptions.type || initOptions.type === transactionsStore.transactionDraft.type)) {
                 fromTransaction = Transaction.ofDraft(transactionsStore.transactionDraft);
             }
         } else if (pageTypeAndMode.type === TransactionEditPageType.Template && responses[4] instanceof TransactionTemplate) {
@@ -1104,7 +1118,7 @@ function init(): void {
 }
 
 function addDebtInstead(): void {
-    const params = [`accountId=${transaction.value.destinationAccountId}`, `amount=${transaction.value.sourceAmount}`, `comment=${encodeURIComponent(transaction.value.comment)}`];
+    const params = [`accountId=${hintDebtAccountId.value}`, `amount=${transaction.value.destinationAmount || transaction.value.sourceAmount}`, `time=${transaction.value.time}`, `comment=${encodeURIComponent(transaction.value.comment)}`];
 
     openDebtPage(params.join('&'));
 }
@@ -1269,6 +1283,10 @@ function recognizeText(text: string): void {
     transactionsStore.recognizeTransactionText({ text }).then(response => {
         closeAllDialog();
         recognizing.value = false;
+
+        if (pageLeft) {
+            return;
+        }
 
         const debtPageParams = mode.value === TransactionEditPageMode.Add && pageTypeAndMode?.type === TransactionEditPageType.Transaction
             ? getDebtPageParams(response, accountsStore.allAccountsMap, transactionCategoriesStore.allTransactionCategoriesMap) : null;
@@ -1492,6 +1510,8 @@ function onPageAfterIn(): void {
 }
 
 function onPageBeforeOut(): void {
+    pageLeft = true;
+
     if (submitted.value || pageTypeAndMode?.type !== TransactionEditPageType.Transaction || mode.value !== TransactionEditPageMode.Add || query['noTransactionDraft'] === 'true' || addByTemplateId.value || duplicateFromId.value) {
         return;
     }

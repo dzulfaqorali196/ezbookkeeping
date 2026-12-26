@@ -148,6 +148,12 @@ class ProcessTest(unittest.TestCase):
         self.difi.items.append({'id': 'bayar', 'type': 4, 'sourceAmount': 2100000, 'time': when, 'categoryId': 'c3', 'comment': 'x', 'sourceAccountId': 'a1', 'destinationAccountId': 'd1'})
         self.assertIn('sudah ada', self.run_mail(payment()))
 
+    def test_pocket_move_is_not_mistaken_for_a_paid_debt(self):
+        when = int(datetime(2026, 12, 26, 16, 42, tzinfo=jago.WIB).timestamp())
+        self.difi.items.append({'id': 'bayar', 'type': 4, 'sourceAmount': 2100000, 'time': when, 'categoryId': 'c3', 'comment': 'x', 'sourceAccountId': 'a1', 'destinationAccountId': 'd1'})
+        self.assertNotIn('sudah ada', self.run_mail(make('Money moved between your Pockets', '<p>Rp21.000 has been moved from your Tabungan Pocket to your Main Pocket Pocket.</p>')))
+        self.assertIn('sudah ada', self.run_mail(payment()))
+
     def test_category_of_new_debts_is_never_used(self):
         difi = jago.Difi('http://x', 't')
         accounts = [{'name': 'Hutang', 'category': 5, 'id': 'g', 'subAccounts': [{'name': 'A', 'id': 'd1'}]}, {'name': 'Main Pocket', 'category': 8, 'id': 'a1'}]

@@ -30,7 +30,7 @@ import { initMapProvider } from '@/lib/map/index.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { updateMapCacheExpiration, updateTransactionPictureCacheExpiration } from '@/lib/cache.ts';
 import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
-import { isiOSHomeScreenMode, isModalShowing, setAppFontSize, useI18nUIComponents } from '@/lib/ui/mobile.ts';
+import { isiOSHomeScreenMode, isModalShowing, watchModalCloseRequest, setAppFontSize, useI18nUIComponents } from '@/lib/ui/mobile.ts';
 import logger from '@/lib/logger.ts';
 
 const { tt, getCurrentLanguageInfo, setLanguage, initLocale } = useI18n();
@@ -164,6 +164,15 @@ onMounted(() => {
         f7.on('popupClose', (popup: Popup.Popup) => onBackdropChanged(popup));
         f7.on('sheetOpen', (sheet: Sheet.Sheet) => onBackdropChanged(sheet));
         f7.on('sheetClose', (sheet: Sheet.Sheet) => onBackdropChanged(sheet));
+
+        f7.on('actionsOpen', (actions: Actions.Actions) => watchModalCloseRequest(actions, true));
+        f7.on('actionsClose', (actions: Actions.Actions) => watchModalCloseRequest(actions, false));
+        f7.on('popoverOpen', (popover: Popover.Popover) => watchModalCloseRequest(popover, true));
+        f7.on('popoverClose', (popover: Popover.Popover) => watchModalCloseRequest(popover, false));
+        f7.on('popupOpen', (popup: Popup.Popup) => watchModalCloseRequest(popup, true));
+        f7.on('popupClose', (popup: Popup.Popup) => watchModalCloseRequest(popup, false));
+        f7.on('sheetOpen', (sheet: Sheet.Sheet) => watchModalCloseRequest(sheet, true));
+        f7.on('sheetClose', (sheet: Sheet.Sheet) => watchModalCloseRequest(sheet, false));
 
         f7.on('pageBeforeOut', () => {
             if (isModalShowing()) {

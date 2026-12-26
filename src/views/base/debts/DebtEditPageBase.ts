@@ -41,7 +41,9 @@ import {
     getDebtAccountGroups,
     getDebtChange,
     getDebtTransactionFields,
-    getOwedAmount
+    getOwedAmount,
+    isDebtAccount,
+    isNewDebtCategory
 } from '@/lib/debt.ts';
 
 export interface DebtPreviewRow {
@@ -73,6 +75,7 @@ export function useDebtEditPageBase() {
 
     // The same request is sent with the same id, so the server saves it only once when it is sent again
     let clientSessionId: string = generateRandomUUID();
+    const newAccountSessionIds: Record<string, string> = {};
 
     const debtGroups = computed<DebtAccountGroup[]>(() => getDebtAccountGroups(accountsStore.allAccounts));
     const debtAccounts = computed<Account[]>(() => debtGroups.value.flatMap(group => group.accounts));
@@ -83,7 +86,20 @@ export function useDebtEditPageBase() {
     const usesMoneyAccount = computed<boolean>(() => action.value === DebtAction.Pay || source.value === DebtSource.Money);
     const timezoneUtcOffset = computed<number>(() => getTimezoneOffsetMinutes(time.value, settingsStore.appSettings.timeZone));
 
-    const purchaseCategories = computed<TransactionCategory[]>(() => transactionCategoriesStore.allTransactionCategories[CategoryType.Expense] ?? []);
+    // A purchase counts in the budget, so the category which is left out of it cannot be chosen
+    const purchaseCategories = computed<TransactionCategory[]>(() => (transactionCategoriesStore.allTransactionCategories[CategoryType.Expense] ?? []).map(category => {
+        if (!category.subCategories?.some(subCategory => isNewDebtCategory(subCategory))) {
+            return category;
+        }
+
+        const newCategory = category.clone();
+        newCategory.subCategories = category.subCategories.filter(subCategory => !isNewDebtCategory(subCategory));
+        return newCategory;
+    }));
+
+    // Somebody who has been paid off cannot be paid again
+    const selectableDebtAccounts = computed<Account[]>(() => action.value === DebtAction.Pay
+        ? debtAccounts.value.filter(account => account.id === debtAccountId.value || getOwedAmount(account).isPositive()) : debtAccounts.value);
 
     const title = computed<string>(() => action.value === DebtAction.Pay ? 'Pay a Debt' : 'Add a Debt');
     const displayAmount = computed<string>(() => formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(amount.value), currency.value));
@@ -141,7 +157,6 @@ export function useDebtEditPageBase() {
 
     function setInitialValues(query: Record<string, string | undefined>): void {
         const queryAmount = parseInt(query['amount'] || '', 10);
-
         const queryTime = parseInt(query['time'] || '', 10);
 
         action.value = query['action'] === DebtAction.Pay ? DebtAction.Pay : DebtAction.Add;
@@ -187,11 +202,14 @@ export function useDebtEditPageBase() {
         }
 
         // The AI finds accounts by their name, so two accounts should not share a name
-        if (accountsStore.allMixedPlainAccounts.some(account => account.name.trim().toLowerCase() === accountName.toLowerCase())) {
-            throw { message: 'This name is already used by another account' };
+        const sameNameAccount = accountsStore.allMixedPlainAccounts.find(account => account.name.trim().toLowerCase() === accountName.toLowerCase());
+
+        if (sameNameAccount) {
+            throw { message: isDebtAccount(sameNameAccount) ? 'This person is already in the account list, but hidden. Show them there first.' : 'This name is already used by another account' };
         }
 
-        const sessionId = generateRandomUUID();
+        // The same name keeps its id, so a person who was saved although the answer got lost is not added twice
+        const sessionId = newAccountSessionIds[accountName + groupId] ??= generateRandomUUID();
 
         if (!groupId) {
             const account = Account.createNewAccount(AccountCategory.DebtAccount, userStore.currentUserDefaultCurrency, getCurrentTime());
@@ -203,6 +221,15 @@ export function useDebtEditPageBase() {
         // The whole group is sent to the server, so it has to be the latest one
         const group = await accountsStore.getAccount({ accountId: groupId });
         const oldSubAccounts = group.subAccounts ?? [];
+        const addedAccount = oldSubAccounts.find(account => account.name.trim().toLowerCase() === accountName.toLowerCase());
+
+        if (addedAccount) {
+            accountsStore.updateAccountListInvalidState(true);
+            await accountsStore.loadAllAccounts({ force: false });
+            debtAccountId.value = addedAccount.id;
+            return;
+        }
+
         const newSubAccount = group.createNewSubAccount(oldSubAccounts[0]?.currency || userStore.currentUserDefaultCurrency, getCurrentTime());
 
         if (oldSubAccounts[0]) {
@@ -337,6 +364,7 @@ export function useDebtEditPageBase() {
         // computed states
         debtGroups,
         debtAccounts,
+        selectableDebtAccounts,
         debtAccount,
         moneyAccounts,
         moneyAccount,
