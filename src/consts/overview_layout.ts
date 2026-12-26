@@ -28,6 +28,8 @@ export const DESKTOP_OVERVIEW_LAYOUT_MAX_WIDGETS: number = 100;
 export const DESKTOP_OVERVIEW_LAYOUT_MAX_ROWS: number = 1000;
 export const MOBILE_OVERVIEW_LAYOUT_MAX_WIDGETS: number = 100;
 export const RECENT_TRANSACTIONS_WIDGET_DEFAULT_ITEM_COUNT: number = 3;
+export const SAFE_TO_SPEND_WIDGET_START_DAYS: number[] = Array.from({ length: 28 }, (_, index) => index + 1);
+export const SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY: number = 25;
 
 const WIDGET_TITLE_SETTING: OverviewWidgetTextboxSettingItem = {
     settingType: 'textbox',
@@ -202,6 +204,38 @@ export const DESKTOP_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTy
         minHeight: 3,
         dataRequirements: [
             OverviewWidgetDataRequirement.TransactionOverviewLast2Months
+        ]
+    },
+    [OverviewWidgetType.SafeToSpend]: {
+        type: OverviewWidgetType.SafeToSpend,
+        name: 'Safe to Spend Today',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING,
+            {
+                settingType: 'itemCountSelect',
+                settingName: 'startDay',
+                displayName: 'Period Start Day',
+                itemCountValues: SAFE_TO_SPEND_WIDGET_START_DAYS
+            },
+            {
+                settingType: 'textbox',
+                settingName: 'firstBalanceDate',
+                displayName: 'First Balance Date (YYYY-MM-DD)',
+                placeholder: 'YYYY-MM-DD'
+            }
+        ],
+        defaultSettings: {
+            startDay: SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY,
+            firstBalanceDate: ''
+        },
+        defaultWidth: 4,
+        defaultHeight: 6,
+        minWidth: 3,
+        minHeight: 3,
+        dataRequirements: [
+            // The store only marks its data as outdated after a transaction is changed when the transaction overview has been loaded
+            OverviewWidgetDataRequirement.TransactionOverview,
+            OverviewWidgetDataRequirement.SafeToSpendStatistics
         ]
     },
     [OverviewWidgetType.PeriodIncomeExpense]: {
@@ -957,6 +991,36 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
         },
         dataRequirements: [
             OverviewWidgetDataRequirement.TransactionOverviewLast2Months
+        ]
+    },
+    [OverviewWidgetType.SafeToSpend]: {
+        type: OverviewWidgetType.SafeToSpend,
+        name: 'Safe to Spend Today',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING,
+            WIDGET_SHOW_TITLE_SETTING,
+            {
+                settingType: 'itemCountSelect',
+                settingName: 'startDay',
+                displayName: 'Period Start Day',
+                itemCountValues: SAFE_TO_SPEND_WIDGET_START_DAYS
+            },
+            {
+                settingType: 'textbox',
+                settingName: 'firstBalanceDate',
+                displayName: 'First Balance Date (YYYY-MM-DD)',
+                placeholder: 'YYYY-MM-DD'
+            }
+        ],
+        defaultSettings: {
+            showTitle: true,
+            startDay: SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY,
+            firstBalanceDate: ''
+        },
+        dataRequirements: [
+            // The store only marks its data as outdated after a transaction is changed when the transaction overview has been loaded
+            OverviewWidgetDataRequirement.TransactionOverview,
+            OverviewWidgetDataRequirement.SafeToSpendStatistics
         ]
     },
     [OverviewWidgetType.PeriodIncomeExpense]: {

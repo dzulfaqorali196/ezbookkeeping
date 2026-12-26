@@ -6,6 +6,7 @@ export enum OverviewWidgetType {
     AccountUnreconciledTransactions = 'account-unreconciled-transactions',
     CurrentMonthOverview = 'current-month-overview',
     CurrentMonthExpenseProgress = 'current-month-expense-progress',
+    SafeToSpend = 'safe-to-spend',
     PeriodIncomeExpense = 'period-income-expense',
     PeriodNetIncomeAndSavingsRate = 'period-net-income-and-savings-rate',
     IncomeExpenseTrend = 'income-expense-trend',
@@ -28,7 +29,8 @@ export enum OverviewWidgetDataRequirement {
     AssetTrends = 'assetTrends',
     RecentTransactions = 'recentTransactions',
     CurrentMonthTransactions = 'currentMonthTransactions',
-    DailyTransactionAmounts = 'dailyTransactionAmounts'
+    DailyTransactionAmounts = 'dailyTransactionAmounts',
+    SafeToSpendStatistics = 'safeToSpendStatistics'
 }
 
 export type OverviewWidgetSettingValue = string | number | boolean | (string | number)[];

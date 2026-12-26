@@ -30,6 +30,12 @@
                                      :show-title="widget.settings['showTitle'] as boolean"
                                      v-else-if="widget.type === OverviewWidgetType.CurrentMonthExpenseProgress" />
 
+    <safe-to-spend-widget :loading="loading" :title="widgetTitle"
+                          :show-title="widget.settings['showTitle'] as boolean"
+                          :start-day="widget.settings['startDay'] as number"
+                          :first-balance-date="widget.settings['firstBalanceDate'] as string"
+                          v-else-if="widget.type === OverviewWidgetType.SafeToSpend" />
+
     <period-income-expense-widget :loading="loading" :date-ranges="widget.settings['dateRanges'] as number[]"
                                   v-else-if="widget.type === OverviewWidgetType.PeriodIncomeExpense" />
 
@@ -78,6 +84,7 @@ import AccountBalanceListWidget from './widgets/AccountBalanceListWidget.vue';
 import AccountUnreconciledTransactionsWidget from './widgets/AccountUnreconciledTransactionsWidget.vue';
 import MonthlyExpenseOverviewWidget from './widgets/MonthlyExpenseOverviewWidget.vue';
 import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget.vue';
+import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
 import PeriodIncomeExpenseWidget from './widgets/PeriodIncomeExpenseWidget.vue';
 import PeriodNetIncomeAndSavingsRateWidget from './widgets/PeriodNetIncomeAndSavingsRateWidget.vue';
 import ExpenseCategoryRankingWidget from './widgets/ExpenseCategoryRankingWidget.vue';

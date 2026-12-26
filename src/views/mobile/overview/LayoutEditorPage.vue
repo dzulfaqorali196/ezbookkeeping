@@ -150,6 +150,7 @@ import {
     getOverviewAssetTrendMonths,
     getOverviewCalendarHeatmapMonths,
     getOverviewTransactionCategoryStatisticDateTypes,
+    getOverviewSafeToSpendStartDays,
     isDefaultMobileOverviewLayout,
     cloneMobileOverviewLayout,
     parseMobileOverviewLayout,
@@ -276,6 +277,15 @@ function reload(force: boolean): void {
             force: force,
             months: getOverviewCalendarHeatmapMonths(draftLayout.value)
         }));
+    }
+
+    if (requirements[OverviewWidgetDataRequirement.SafeToSpendStatistics]) {
+        for (const startDay of getOverviewSafeToSpendStartDays(draftLayout.value)) {
+            promises.push(overviewStore.loadSafeToSpendStatistics({
+                force: force,
+                startDay: startDay
+            }));
+        }
     }
 
     Promise.all(promises).then(() => {

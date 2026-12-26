@@ -16,6 +16,7 @@ import {
     getOverviewAssetTrendMonths,
     getOverviewCalendarHeatmapMonths,
     getOverviewTransactionCategoryStatisticDateTypes,
+    getOverviewSafeToSpendStartDays,
     resolveDesktopOverviewWidgetCollisions,
     findDesktopOverviewWidgetPosition,
     findDesktopOverviewWidgetDuplicatePosition,
@@ -259,5 +260,29 @@ describe('mobile overview layout', () => {
         expect(isDefaultMobileOverviewLayout(layout)).toBe(true);
         expect(layout).not.toBe(DEFAULT_MOBILE_OVERVIEW_LAYOUT);
         expect(layout.widgets).not.toBe(DEFAULT_MOBILE_OVERVIEW_LAYOUT.widgets);
+    });
+});
+
+describe('safe to spend widget', () => {
+    test('normalizes settings and collects the start days', () => {
+        const type = OverviewWidgetType.SafeToSpend;
+        const layout = normalizeMobileOverviewLayout({
+            widgets: [
+                { id: 'default', type, settings: {} },
+                { id: 'custom', type, settings: { startDay: 1, firstBalanceDate: '2026-12-26' } },
+                { id: 'invalid', type, settings: { startDay: 31 } }
+            ]
+        });
+
+        expect(layout.widgets.map(widget => [widget.settings['startDay'], widget.settings['firstBalanceDate']])).toEqual([[25, ''], [1, '2026-12-26'], [25, '']]);
+        expect(getOverviewSafeToSpendStartDays(layout)).toEqual([25, 1]);
+
+        // Otherwise the amount is not updated after a transaction is added
+        for (const definitions of [MOBILE_OVERVIEW_WIDGET_DEFINITIONS, DESKTOP_OVERVIEW_WIDGET_DEFINITIONS]) {
+            expect(getOverviewDataRequirements(layout, definitions)).toEqual({
+                [OverviewWidgetDataRequirement.TransactionOverview]: true,
+                [OverviewWidgetDataRequirement.SafeToSpendStatistics]: true
+            });
+        }
     });
 });

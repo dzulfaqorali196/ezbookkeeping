@@ -9,7 +9,7 @@
 <script setup lang="ts">
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
@@ -31,6 +31,7 @@ import {
     getOverviewAssetTrendMonths,
     getOverviewCalendarHeatmapMonths,
     getOverviewTransactionCategoryStatisticDateTypes,
+    getOverviewSafeToSpendStartDays,
     parseDesktopOverviewLayout
 } from '@/lib/overview_layout.ts';
 import logger from '@/lib/logger.ts';
@@ -119,6 +120,15 @@ function reload(force: boolean): void {
         }));
     }
 
+    if (requirements[OverviewWidgetDataRequirement.SafeToSpendStatistics]) {
+        for (const startDay of getOverviewSafeToSpendStartDays(layout.value)) {
+            promises.push(overviewStore.loadSafeToSpendStatistics({
+                force: force,
+                startDay: startDay
+            }));
+        }
+    }
+
     Promise.all(promises).then(() => {
         loadingOverview.value = false;
 
@@ -133,6 +143,16 @@ function reload(force: boolean): void {
         }
     });
 }
+
+// The page may stay open for days, the data is only loaded again when the day has changed or it is outdated
+function onVisibilityChange(): void {
+    if (document.visibilityState === 'visible' && !loadingOverview.value && isUserLogined() && isUserUnlocked()) {
+        reload(false);
+    }
+}
+
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange));
+onUnmounted(() => document.removeEventListener('visibilitychange', onVisibilityChange));
 
 clearShareImageCache();
 

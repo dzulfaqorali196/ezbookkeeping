@@ -71,7 +71,7 @@
 import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/components/mobile/AIImageRecognitionSheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, useTemplateRef, onMounted, onUnmounted } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -102,6 +102,7 @@ import {
     getOverviewAssetTrendMonths,
     getOverviewCalendarHeatmapMonths,
     getOverviewTransactionCategoryStatisticDateTypes,
+    getOverviewSafeToSpendStartDays,
     parseMobileOverviewLayout
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
@@ -259,6 +260,15 @@ function reloadOverviewData(force: boolean): Promise<unknown>[] {
         }));
     }
 
+    if (requirements[OverviewWidgetDataRequirement.SafeToSpendStatistics]) {
+        for (const startDay of getOverviewSafeToSpendStartDays(layout.value)) {
+            promises.push(overviewStore.loadSafeToSpendStatistics({
+                force: force,
+                startDay: startDay
+            }));
+        }
+    }
+
     return promises;
 }
 
@@ -353,6 +363,17 @@ function onPageAfterIn(): void {
         reload();
     }
 }
+
+// An installed app stays open in the background, the data may be from another day or changed on another device when it is shown again
+function onVisibilityChange(): void {
+    if (document.visibilityState === 'visible' && !loading.value && isUserLogined() && isUserUnlocked()) {
+        overviewStore.updateTransactionOverviewInvalidState(true);
+        reload();
+    }
+}
+
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange));
+onUnmounted(() => document.removeEventListener('visibilitychange', onVisibilityChange));
 
 init();
 </script>

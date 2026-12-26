@@ -24,7 +24,8 @@ import {
     MOBILE_OVERVIEW_LAYOUT_MAX_WIDGETS,
     MOBILE_OVERVIEW_WIDGET_DEFINITIONS,
     DEFAULT_MOBILE_OVERVIEW_LAYOUT,
-    RECENT_TRANSACTIONS_WIDGET_DEFAULT_ITEM_COUNT
+    RECENT_TRANSACTIONS_WIDGET_DEFAULT_ITEM_COUNT,
+    SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY
 } from '@/consts/overview_layout.ts';
 
 import { AmountFilterType } from '@/core/numeral.ts';
@@ -279,6 +280,24 @@ export function getOverviewTransactionCategoryStatisticDateTypes(layout: Overvie
     }
 
     return dateTypes;
+}
+
+export function getOverviewSafeToSpendStartDays(layout: OverviewLayoutBase): number[] {
+    const startDays: number[] = [];
+
+    for (const widget of layout.widgets) {
+        if (widget.type !== OverviewWidgetType.SafeToSpend) {
+            continue;
+        }
+
+        const startDay = isInteger(widget.settings['startDay']) ? widget.settings['startDay'] : SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY;
+
+        if (!startDays.includes(startDay)) {
+            startDays.push(startDay);
+        }
+    }
+
+    return startDays;
 }
 
 export function resolveDesktopOverviewWidgetCollisions(widgets: DesktopOverviewWidgetLayout[], activeId?: string): DesktopOverviewWidgetLayout[] {

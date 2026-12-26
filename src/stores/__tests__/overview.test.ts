@@ -80,4 +80,46 @@ describe('overview store', () => {
         expect(getTransactionAmounts.mock.calls[0]?.[0].thisWeek).toEqual({ startTime: monday, endTime: nextMonday - 1 });
         expect(overviewStore.transactionDataRange.thisWeek).toEqual({ startTime: monday, endTime: nextMonday - 1 });
     });
+
+    it('loads the expenses before today and of today again after a transaction is changed and on the next day', async () => {
+        const overviewStore = useOverviewStore();
+        const getTransactionStatistics = vi.spyOn(services, 'getTransactionStatistics').mockImplementation(async req => ({
+            data: { success: true, result: { startTime: req.startTime, endTime: req.endTime, items: [] } }
+        }) as never);
+        const unixTime = (time: string) => moment.utc(time).unix();
+        const requestedRanges = () => getTransactionStatistics.mock.calls.map(([req]) => [req.startTime, req.endTime]);
+
+        await overviewStore.loadSafeToSpendStatistics({ force: false, startDay: 25 });
+        await overviewStore.loadSafeToSpendStatistics({ force: false, startDay: 25 });
+
+        expect(requestedRanges()).toEqual([
+            [unixTime('2026-09-25T00:00:00Z'), unixTime('2026-10-17T23:59:59Z')],
+            [unixTime('2026-10-18T00:00:00Z'), unixTime('2026-10-18T23:59:59Z')]
+        ]);
+
+        overviewStore.updateTransactionOverviewInvalidState(true);
+        await overviewStore.loadSafeToSpendStatistics({ force: false, startDay: 25 });
+        expect(getTransactionStatistics).toHaveBeenCalledTimes(4);
+
+        await expect(overviewStore.loadSafeToSpendStatistics({ force: true, startDay: 25 })).rejects.toMatchObject({ isUpToDate: true });
+        expect(getTransactionStatistics).toHaveBeenCalledTimes(6);
+
+        vi.setSystemTime(new Date('2026-10-19T00:00:01Z'));
+        await overviewStore.loadSafeToSpendStatistics({ force: false, startDay: 25 });
+        expect(requestedRanges().slice(6)).toEqual([
+            [unixTime('2026-09-25T00:00:00Z'), unixTime('2026-10-18T23:59:59Z')],
+            [unixTime('2026-10-19T00:00:00Z'), unixTime('2026-10-19T23:59:59Z')]
+        ]);
+    });
+
+    it('does not request the expenses before today on the first day of the period', async () => {
+        vi.setSystemTime(new Date('2026-10-25T08:00:00Z'));
+
+        const getTransactionStatistics = vi.spyOn(services, 'getTransactionStatistics').mockResolvedValue({
+            data: { success: true, result: { items: [] } }
+        } as never);
+
+        await useOverviewStore().loadSafeToSpendStatistics({ force: false, startDay: 25 });
+        expect(getTransactionStatistics).toHaveBeenCalledTimes(1);
+    });
 });

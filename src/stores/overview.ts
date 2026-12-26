@@ -14,6 +14,7 @@ import { TimezoneTypeForStatistics } from '@/core/timezone.ts';
 import { KeywordMatchMode } from '@/core/text.ts';
 import { TransactionType } from '@/core/transaction.ts';
 import type { OverviewRecentTransactionsQuery } from '@/core/overview_layout.ts';
+import type { SafeToSpendPeriod } from '@/core/safe_to_spend.ts';
 
 import { KnownErrorCode } from '@/consts/api.ts';
 
@@ -25,6 +26,7 @@ import type {
     TransactionAmountsResponse,
     TransactionOverviewData,
     TransactionStatisticResponse,
+    TransactionStatisticResponseItem,
     TransactionStatisticAssetTrendsResponseItem,
     TransactionDailyAmountsResponseItem
 } from '@/models/transaction.ts';
@@ -62,6 +64,7 @@ import {
     getThisYearLastUnixTime
 } from '@/lib/datetime.ts';
 
+import { getSafeToSpendPeriod } from '@/lib/safe_to_spend.ts';
 import { getFinalAccountIdsByFilteredAccountIds } from '@/lib/account.ts';
 import { getFinalCategoryIdsByFilteredCategoryIds } from '@/lib/category.ts';
 import services, { type ApiResponsePromise } from '@/lib/services.ts';
@@ -130,6 +133,12 @@ interface TransactionDataRange extends Record<TransactionAmountsRequestType, Wri
     };
 }
 
+export interface SafeToSpendStatistics {
+    period: SafeToSpendPeriod;
+    beforeToday: TransactionStatisticResponseItem[];
+    today: TransactionStatisticResponseItem[];
+}
+
 interface TransactionOverviewOptions {
     loadedMonths: number;
 }
@@ -165,6 +174,8 @@ export const useOverviewStore = defineStore('overview', () => {
     const currentMonthTransactionsStateInvalid = ref<boolean>(true);
     const transactionDailyAmountsData = ref<TransactionDailyAmountsResponseItem[]>([]);
     const transactionDailyAmountsStateInvalid = ref<boolean>(true);
+    const safeToSpendStatisticsData = ref<Record<number, SafeToSpendStatistics>>({});
+    const safeToSpendStatisticsStateInvalid = ref<Record<number, boolean>>({});
 
     const transactionOverview = computed<TransactionOverviewData>(() => {
         const overviewData = transactionOverviewData.value;
@@ -309,6 +320,10 @@ export const useOverviewStore = defineStore('overview', () => {
 
         currentMonthTransactionsStateInvalid.value = invalidState;
         transactionDailyAmountsStateInvalid.value = invalidState;
+
+        for (const startDay of keys(safeToSpendStatisticsData.value)) {
+            safeToSpendStatisticsStateInvalid.value[parseInt(startDay)] = invalidState;
+        }
     }
 
     function resetTransactionOverview(): void {
@@ -331,6 +346,8 @@ export const useOverviewStore = defineStore('overview', () => {
         currentMonthTransactionsStateInvalid.value = true;
         transactionDailyAmountsData.value = [];
         transactionDailyAmountsStateInvalid.value = true;
+        safeToSpendStatisticsData.value = {};
+        safeToSpendStatisticsStateInvalid.value = {};
     }
 
     function loadTransactionOverview({ force, months }: { force: boolean, months?: number }): Promise<TransactionAmountsResponse> {
@@ -844,6 +861,69 @@ export const useOverviewStore = defineStore('overview', () => {
         });
     }
 
+    function loadSafeToSpendStatistics({ force, startDay }: { force: boolean, startDay: number }): Promise<SafeToSpendStatistics> {
+        const period = getSafeToSpendPeriod(getTodayFirstUnixTime(), startDay);
+        const currentData = safeToSpendStatisticsData.value[startDay];
+
+        // The period also contains the start time of today, so the data of yesterday is never used
+        if (!force && !safeToSpendStatisticsStateInvalid.value[startDay] && currentData && isEquals(currentData.period, period)) {
+            return Promise.resolve(currentData);
+        }
+
+        const loadItems = (startTime: number, endTime: number): Promise<TransactionStatisticResponseItem[]> => {
+            if (startTime > endTime) {
+                return Promise.resolve([]);
+            }
+
+            return services.getTransactionStatistics({
+                startTime: startTime,
+                endTime: endTime,
+                tagFilter: '',
+                keyword: '',
+                matchMode: KeywordMatchMode.Default.type,
+                useTransactionTimezone: settingsStore.appSettings.timezoneUsedForStatisticsInHomePage === TimezoneTypeForStatistics.TransactionTimezone.type
+            }).then(response => {
+                const data = response.data;
+
+                if (!data || !data.success || !data.result) {
+                    return Promise.reject({ message: 'Unable to retrieve transaction statistics' });
+                }
+
+                return data.result.items ?? [];
+            });
+        };
+
+        return new Promise((resolve, reject) => {
+            Promise.all([
+                loadItems(period.startTime, period.todayStartTime - 1),
+                loadItems(period.todayStartTime, period.todayEndTime)
+            ]).then(([beforeToday, today]) => {
+                const newData: SafeToSpendStatistics = { period, beforeToday, today };
+
+                safeToSpendStatisticsStateInvalid.value[startDay] = false;
+
+                if (force && isEquals(safeToSpendStatisticsData.value[startDay], newData)) {
+                    reject({ message: 'Data is up to date', isUpToDate: true });
+                    return;
+                }
+
+                safeToSpendStatisticsData.value[startDay] = newData;
+
+                resolve(newData);
+            }).catch(error => {
+                logger.error('failed to retrieve safe to spend statistics', error);
+
+                if (error.response && error.response.data && error.response.data.errorMessage) {
+                    reject({ error: error.response.data });
+                } else if (!error.processed) {
+                    reject({ message: 'Unable to retrieve transaction statistics' });
+                } else {
+                    reject(error);
+                }
+            });
+        });
+    }
+
     function getRecentTransactions(query: OverviewRecentTransactionsQuery): TransactionInfoResponse[] {
         const cacheKey = getRecentTransactionsQueryCacheKey(query);
         return recentTransactions.value[cacheKey] ?? [];
@@ -901,6 +981,7 @@ export const useOverviewStore = defineStore('overview', () => {
         currentMonthTransactionIncomeExpenseDailyTotalAmounts,
         currentMonthTransactionsStateInvalid,
         transactionDailyAmountsData,
+        safeToSpendStatisticsData,
         // computed states,
         transactionOverview,
         // functions
@@ -913,6 +994,7 @@ export const useOverviewStore = defineStore('overview', () => {
         loadRecentTransactions,
         loadCurrentMonthTransactions,
         loadTransactionDailyAmounts,
+        loadSafeToSpendStatistics,
         getRecentTransactions,
         getTransactionListPageParams
     };
