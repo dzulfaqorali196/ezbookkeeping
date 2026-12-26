@@ -121,6 +121,8 @@ class Rejected(RuntimeError):
 
 
 class Difi:
+    retry_wait = 1
+
     def __init__(self, base, token):
         self.base, self.token = base.rstrip('/'), token
 
@@ -138,11 +140,13 @@ class Difi:
             raise RuntimeError(f'{path}: {data}')
         return data['result']
 
-    def load(self):
-        self.accounts = {}
+    def load(self, default_account):
+        self.accounts, self.pockets = {}, {}
         for account in self.call('accounts/list.json'):
-            for item in account.get('subAccounts') or [account]:
-                self.accounts[item['name']] = item['id']
+            items = {item['name']: item['id'] for item in account.get('subAccounts') or [account]}
+            self.accounts.update(items)
+            if default_account in items:
+                self.pockets = items
         self.categories = {}
         for items in self.call('transaction/categories/list.json').values():
             for category in items:
@@ -162,6 +166,15 @@ class Difi:
         query = urllib.parse.urlencode({'start_time': int(start.timestamp()), 'end_time': int(end.timestamp())})
         return self.call(f'transactions/list/all.json?{query}') or []
 
+    def ask_ai(self, text):
+        """Gemini gratis kadang sibuk, jadi dicoba sampai tiga kali. Mengembalikan {} kalau tetap gagal."""
+        for wait in (3, 8, 0):
+            try:
+                return self.call('llm/transactions/recognize_text.json', {'text': text})
+            except (RuntimeError, OSError):
+                time.sleep(wait * self.retry_wait)
+        return {}
+
     def expense_category(self, merchant, amount):
         """Kategori terakhir yang dipakai untuk toko ini, supaya koreksi pengguna diingat. Kalau belum ada, tanya AI."""
         query = urllib.parse.urlencode({'type': EXPENSE, 'keyword': merchant, 'count': 5, 'page': 1, 'max_time': 0, 'min_time': 0})
@@ -169,16 +182,36 @@ class Difi:
         for item in self.call(f'transactions/list.json?{query}').get('items') or []:
             if merchant.lower() in item.get('comment', '').lower() and item.get('categoryId') in valid:
                 return item['categoryId'], False
-        try:
-            result = self.call('llm/transactions/recognize_text.json', {'text': f'bayar di {merchant} {amount}'})
-            if result.get('type') == EXPENSE and result.get('categoryId') in valid:
-                return result['categoryId'], False
-        except (RuntimeError, OSError):
-            pass
+        result = self.ask_ai(f'bayar di {merchant} {amount}')
+        if result.get('type') == EXPENSE and result.get('categoryId') in valid:
+            return result['categoryId'], False
         return self.categories.get((2, 'Lain-lain')) or min(valid), True
 
 
+    def guess_pocket(self, name):
+        """Mencari rekening Jago yang artinya sama, misalnya "My Emergency Fund" dan "Dana darurat"."""
+        result = self.ask_ai(f'pindah uang 1000 ke pocket "{name}"')
+        return next((id for id in self.pockets.values() if id == result.get('destinationAccountId')), None)
+
+
 # ---------------------------------------------------------------- mencatat
+
+def find_pocket(key, name, difi, state, config):
+    """Mengembalikan rekening untuk nama atau nomor pocket, dan apakah hasilnya masih berupa tebakan."""
+    learned = state.setdefault('learned', {}).get(key)
+    if learned:
+        # Kalau pengguna memindahkan catatan terakhirnya ke rekening lain, pilihan itu yang dipakai
+        when = datetime.fromtimestamp(learned['time'], WIB)
+        for item in difi.between(when - timedelta(days=1), when + timedelta(days=1)):
+            if item['id'] == learned['id'] and item.get(learned['field']) in difi.pockets.values():
+                learned['account'] = item[learned['field']]
+        if learned['account'] in difi.pockets.values():
+            return learned['account'], False
+    if name is None:
+        return difi.accounts[config['default_account']], False
+    if name in difi.pockets:
+        return difi.pockets[name], False
+    return difi.guess_pocket(name) or difi.pockets.get(config['other_pocket']) or difi.accounts[config['default_account']], True
 
 def process(item, difi, state, config, dry):
     """Mencatat satu transaksi dan mengembalikan keterangannya."""
@@ -205,16 +238,18 @@ def process(item, difi, state, config, dry):
 
     check, destination = False, None
     if kind == 'move':
-        names = [config['pocket_names'].get(item[key], item[key]) for key in ('source', 'target')]
-        missing = [name for name in names if name not in difi.accounts]
-        if missing:
-            return f"PERLU DILIHAT: {label} pindah ke atau dari pocket yang belum ada di DIFI: {', '.join(missing)}"
-        type_, account, destination = TRANSFER, difi.accounts[names[0]], difi.accounts[names[1]]
-        category, comment = difi.categories[3, config['move_category']], ''
+        account, guess_source = find_pocket('nama ' + item['source'], item['source'], difi, state, config)
+        destination, guess_target = find_pocket('nama ' + item['target'], item['target'], difi, state, config)
+        if account == destination:
+            return f"PERLU DICATAT SENDIRI: {label} pindah dari {item['source']} ke {item['target']}, di DIFI keduanya rekening yang sama"
+        type_, check = TRANSFER, guess_source or guess_target
+        learn = {'nama ' + item['source']: 'sourceAccountId', 'nama ' + item['target']: 'destinationAccountId'}
+        category, comment = difi.categories[3, config['move_category']], f"{item['source']} ke {item['target']}"
     else:
-        name = config['pockets'].get(item.get('pocket'), config['default_account'])
-        check = kind in ('card', 'gopay') or (kind == 'payment' and item['pocket'] not in config['pockets'])
-        account = difi.accounts[name]
+        check = kind in ('card', 'gopay')
+        number = 'nomor ' + item['pocket'] if 'pocket' in item else None
+        account = find_pocket(number, None, difi, state, config)[0]
+        learn = {number: 'sourceAccountId'} if number else {}
         if kind == 'gopay':
             type_, category, comment = INCOME, difi.categories[1, config['income_category']], 'Dari GoPay'
         else:
@@ -250,8 +285,11 @@ def process(item, difi, state, config, dry):
             'sourceAccountId': account, 'destinationAccountId': destination or '0',
             'sourceAmount': amount * 100, 'destinationAmount': amount * 100 if destination else 0,
             'hideAmount': False, 'tagIds': difi.tag_ids(check), 'pictureIds': [], 'comment': comment[:255]})
+        for key, field in learn.items():
+            state['learned'][key] = {'id': created['id'], 'time': int(when.timestamp()), 'field': field, 'account': account if field == 'sourceAccountId' else destination}
         state['records'].append({'id': created['id'], 'kind': kind, 'amount': amount, 'time': int(when.timestamp())})
-    return f"{label} {comment or 'pindah pocket'} -> {category_name}{' (perlu dicek)' if check else ''}"
+    target = next((name for name, id in difi.accounts.items() if id == destination), None)
+    return f"{label} {comment} -> {target or category_name}{' (perlu dicek)' if check else ''}"
 
 
 def fetch(config, state):
@@ -312,7 +350,7 @@ def main():
         return
     with open(os.path.join(FOLDER, 'difi.key')) as file:
         difi = Difi(config['difi'], file.read().strip())
-    difi.load()
+    difi.load(config['default_account'])
 
     for _, key, message in messages:
         if not is_from_jago(message):

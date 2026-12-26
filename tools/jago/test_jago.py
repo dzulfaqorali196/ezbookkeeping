@@ -27,8 +27,12 @@ def reversal(amount):
 
 
 class FakeDifi(jago.Difi):
+    retry_wait = 0
+
     def __init__(self):
-        self.accounts = {'Main Pocket': 'a1', 'Tabungan': 'a2'}
+        self.pockets = {'Main Pocket': 'a1', 'Tabungan': 'a2', 'Pocket lain': 'a3'}
+        self.accounts = {**self.pockets, 'Bank Contoh': 'b1'}
+        self.pocket_guess = 'a2'
         self.categories = {(2, 'Makan'): 'c1', (2, 'Lain-lain'): 'c2', (3, 'Pindah antar rekening'): 'c3', (1, 'Refund dan lainnya'): 'c4'}
         self.tags, self.items, self.ai, self.next = {}, [], 'c1', 0
 
@@ -44,6 +48,8 @@ class FakeDifi(jago.Difi):
             return {'id': 'tag-' + body['name']}
         if path.startswith('transactions/list.json'):
             return {'items': [item for item in reversed(self.items) if item['type'] == 3]}
+        if path.startswith('llm/') and 'pocket' in body['text']:
+            return {'type': 4, 'destinationAccountId': self.pocket_guess}
         if path.startswith('llm/'):
             if self.ai is None:
                 raise RuntimeError('mati')
@@ -54,7 +60,7 @@ class FakeDifi(jago.Difi):
         return [item for item in self.items if start.timestamp() <= item['time'] <= end.timestamp()]
 
 
-CONFIG = {'pockets': {'111122223333': 'Main Pocket'}, 'pocket_names': {}, 'default_account': 'Main Pocket', 'move_category': 'Pindah antar rekening', 'income_category': 'Refund dan lainnya'}
+CONFIG = {'other_pocket': 'Pocket lain', 'default_account': 'Main Pocket', 'move_category': 'Pindah antar rekening', 'income_category': 'Refund dan lainnya'}
 
 
 class ParseTest(unittest.TestCase):
@@ -118,8 +124,13 @@ class ProcessTest(unittest.TestCase):
         self.run_mail(payment())
         self.assertEqual(self.difi.items[0]['categoryId'], 'c2')
 
-    def test_unknown_pocket_needs_a_check(self):
-        self.assertIn('perlu dicek', self.run_mail(payment(pocket='999')))
+    def test_pocket_number_follows_the_correction_of_the_user(self):
+        self.run_mail(payment(pocket='999'))
+        self.assertEqual(self.difi.items[0]['sourceAccountId'], 'a1')
+        self.difi.items[0]['sourceAccountId'] = 'a2'
+        self.run_mail(payment(pocket='999', amount='5.000'))
+        self.run_mail(payment(pocket='888', amount='6.000'))
+        self.assertEqual([item['sourceAccountId'] for item in self.difi.items], ['a2', 'a2', 'a1'])
 
     def test_manual_entry_is_not_duplicated(self):
         when = int(datetime(2026, 12, 26, 17, 30, tzinfo=jago.WIB).timestamp())
@@ -156,12 +167,35 @@ class ProcessTest(unittest.TestCase):
         self.run_mail(reversal('20.388'))
         self.assertEqual(len(self.difi.items), 1)
 
-    def test_move_between_pockets(self):
-        body = '<p>Rp50.000 has been moved from your Main Pocket Pocket to your {} Pocket.</p>'
-        self.run_mail(make('Money moved between your Pockets', body.format('Tabungan')))
-        self.assertEqual((self.difi.items[0]['type'], self.difi.items[0]['destinationAccountId'], self.difi.items[0]['destinationAmount']), (4, 'a2', 5000000))
-        self.assertIn('belum ada di DIFI: Asing', self.run_mail(make('Money moved between your Pockets', body.format('Asing'))))
-        self.assertEqual(len(self.difi.items), 1)
+    def move(self, target, amount='50.000'):
+        return self.run_mail(make('Money moved between your Pockets', f'<p>Rp{amount} has been moved from your Main Pocket Pocket to your {target} Pocket.</p>'))
+
+    def test_move_between_known_pockets(self):
+        self.assertNotIn('perlu dicek', self.move('Tabungan'))
+        item = self.difi.items[0]
+        self.assertEqual((item['type'], item['sourceAccountId'], item['destinationAccountId'], item['destinationAmount']), (4, 'a1', 'a2', 5000000))
+
+    def test_pocket_with_another_name_is_guessed_once_and_remembered(self):
+        self.assertIn('Tabungan (perlu dicek)', self.move('My Savings'))
+        self.difi.pocket_guess = 'a3'
+        self.assertNotIn('perlu dicek', self.move('My Savings', '10.000'))
+        self.assertEqual([item['destinationAccountId'] for item in self.difi.items], ['a2', 'a2'])
+
+    def test_pocket_name_follows_the_correction_of_the_user(self):
+        self.move('My Savings')
+        self.difi.items[0]['destinationAccountId'] = 'a3'
+        self.move('My Savings', '10.000')
+        self.assertEqual(self.difi.items[1]['destinationAccountId'], 'a3')
+
+    def test_unrecognized_pocket_uses_the_other_pocket(self):
+        for guess in (None, '0', 'b1'):
+            self.difi.pocket_guess = guess
+            self.assertIn('Pocket lain (perlu dicek)', self.move(f'Asing {guess}'))
+
+    def test_move_inside_one_account_is_reported(self):
+        self.difi.pocket_guess = 'a1'
+        self.assertIn('PERLU DICATAT SENDIRI', self.move('Utama Saya'))
+        self.assertEqual(self.difi.items, [])
 
     def test_dry_run_changes_nothing(self):
         self.run_mail(payment(), dry=True)
