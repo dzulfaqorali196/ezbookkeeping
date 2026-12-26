@@ -358,7 +358,7 @@
                               :title="dateRange.displayName"
                               :class="{ 'list-item-selected': query.dateType === dateRange.type }"
                               :key="dateRange.type"
-                              v-for="dateRange in allDateRanges"
+                              v-for="dateRange in getEssentialItems(allDateRanges, TRANSACTION_LIST_DATE_TYPES, query.dateType)"
                               v-show="pageType === TransactionListPageType.List.type || pageType === TransactionListPageType.Gallery.type || dateRange.type === DateRange.ThisMonth.type || dateRange.type === DateRange.LastMonth.type || dateRange.type === DateRange.Custom.type"
                               @click="changeDateFilter(dateRange.type)">
                     <template #after>
@@ -480,23 +480,11 @@
                     </template>
                 </f7-list-item>
                 <f7-list-item link="#" no-chevron popover-close
-                              :class="{ 'list-item-selected': query.accountIds && queryAllFilterAccountIdsCount > 1 }"
-                              :title="tt('Multiple Accounts')"
-                              @click="filterMultipleAccounts()"
-                              v-if="allAvailableAccountsCount > 0">
-                    <template #media>
-                        <f7-icon f7="rectangle_on_rectangle"></f7-icon>
-                    </template>
-                    <template #after>
-                        <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="query.accountIds && queryAllFilterAccountIdsCount > 1"></f7-icon>
-                    </template>
-                </f7-list-item>
-                <f7-list-item link="#" no-chevron popover-close
                               :class="{ 'list-item-selected': query.accountIds === account.id, 'item-in-multiple-selection': queryAllFilterAccountIdsCount > 1 && queryAllFilterAccountIds[account.id] }"
                               :title="account.name"
                               :key="account.id"
                               v-for="account in allAccounts"
-                              v-show="(!account.hidden && (!allAccountsMap[account.parentId] || !allAccountsMap[account.parentId]!.hidden)) || queryAllFilterAccountIds[account.id]"
+                              v-show="(!account.hidden && (!allAccountsMap[account.parentId] || !allAccountsMap[account.parentId]!.hidden) && isEssentialAccount(account, defaultAccountId)) || queryAllFilterAccountIds[account.id]"
                               @click="changeAccountFilter(account.id)"
                 >
                     <template #media>
@@ -507,6 +495,18 @@
                                  f7="checkmark_alt"
                                  v-if="query.accountIds === account.id">
                         </f7-icon>
+                    </template>
+                </f7-list-item>
+                <f7-list-item link="#" no-chevron popover-close
+                              :class="{ 'list-item-selected': query.accountIds && queryAllFilterAccountIdsCount > 1 }"
+                              :title="tt('Custom')"
+                              @click="filterMultipleAccounts()"
+                              v-if="allAvailableAccountsCount > 0">
+                    <template #media>
+                        <f7-icon f7="rectangle_on_rectangle"></f7-icon>
+                    </template>
+                    <template #after>
+                        <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="query.accountIds && queryAllFilterAccountIdsCount > 1"></f7-icon>
                     </template>
                 </f7-list-item>
             </f7-list>
@@ -528,6 +528,7 @@
                 <f7-list-item link="#" no-chevron popover-close
                               :class="{ 'list-item-selected': query.type === 1 }"
                               :title="tt('Modify Balance')"
+                              v-if="query.type === 1"
                               @click="changeTypeFilter(1)">
                     <template #after>
                         <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="query.type === 1"></f7-icon>
@@ -559,82 +560,20 @@
                 </f7-list-item>
 
                 <f7-list-item group-title>
-                    <small>{{ tt('Amount') }}</small>
+                    <small>{{ tt('Custom') }}</small>
                 </f7-list-item>
-                <f7-list-item link="#" no-chevron popover-close
-                              :class="{ 'list-item-selected': !query.amountFilter }"
-                              :title="tt('All')"
-                              @click="changeAmountFilter('')">
-                    <template #after>
-                        <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="!query.amountFilter"></f7-icon>
-                    </template>
-                </f7-list-item>
-                <f7-list-item link="#" no-chevron popover-close
-                              :key="filterType.type"
-                              :class="{ 'list-item-selected': query.amountFilter && query.amountFilter.startsWith(`${filterType.type}:`) }"
-                              :title="tt(filterType.name)"
-                              v-for="filterType in AmountFilterType.values()"
-                              @click="changeAmountFilter(filterType.type)">
-                    <template #after>
-                        <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="query.amountFilter && query.amountFilter.startsWith(`${filterType.type}:`)"></f7-icon>
-                    </template>
-                    <template #footer>
-                        <span class="margin-inline-end-half" v-if="query.amountFilter && query.amountFilter.startsWith(`${filterType.type}:`)">{{ queryAmount }}</span>
-                    </template>
-                </f7-list-item>
-
-                <f7-list-item group-title>
-                    <small>{{ tt('Tags') }}</small>
-                </f7-list-item>
-                <f7-list-item link="#" no-chevron popover-close
-                              :class="{ 'list-item-selected': !query.tagFilter }"
-                              :title="tt('All')"
-                              @click="changeTagFilter('')">
-                    <template #after>
-                        <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="!query.tagFilter"></f7-icon>
-                    </template>
-                </f7-list-item>
-                <f7-list-item link="#" no-chevron popover-close
-                              :class="{ 'list-item-selected': query.tagFilter === TransactionTagFilter.TransactionNoTagFilterValue }"
-                              :title="tt('Without Tags')"
-                              @click="changeTagFilter(TransactionTagFilter.TransactionNoTagFilterValue)">
-                    <template #after>
-                        <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="query.tagFilter === TransactionTagFilter.TransactionNoTagFilterValue"></f7-icon>
-                    </template>
-                </f7-list-item>
-                <f7-list-item link="#" no-chevron popover-close
-                              :class="{ 'list-item-selected': query.tagFilter && queryAllFilterTagIdsCount > 1 }"
-                              :title="tt('Multiple Tags')" @click="filterMultipleTags()" v-if="allAvailableTagsCount > 0">
-                    <template #after>
-                        <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="query.tagFilter && queryAllFilterTagIdsCount > 1"></f7-icon>
-                    </template>
-                </f7-list-item>
-
-                <template :key="transactionTagGroup.id"
-                          v-for="transactionTagGroup in allTransactionTagGroupsWithDefault">
-                    <f7-list-item group-title class="transaction-tag-group" v-if="allTransactionTagsByGroup[transactionTagGroup.id] && allTransactionTagsByGroup[transactionTagGroup.id]?.length && hasVisibleTagsInTagGroup(transactionTagGroup)">
-                        <small>{{ transactionTagGroup.name }}</small>
-                    </f7-list-item>
-
-                    <f7-list-item link="#" no-chevron popover-close
-                                  :title="transactionTag.name"
-                                  :class="{ 'list-item-selected': queryAllFilterTagIdsCount === 1 && isDefined(queryAllFilterTagIds[transactionTag.id]), 'item-in-multiple-selection': queryAllFilterTagIdsCount > 1 && isDefined(queryAllFilterTagIds[transactionTag.id]) }"
-                                  :key="transactionTag.id"
-                                  v-for="transactionTag in (allTransactionTagsByGroup[transactionTagGroup.id] ?? [])"
-                                  v-show="!transactionTag.hidden || isDefined(queryAllFilterTagIds[transactionTag.id])"
-                                  @click="changeTagFilter(TransactionTagFilter.of(transactionTag.id).toTextualTagFilter())"
-                    >
-                        <template #before-title>
-                            <f7-icon class="transaction-tag-name transaction-tag-icon" f7="number"></f7-icon>
-                        </template>
-                        <template #after>
-                            <f7-icon class="list-item-checked-icon"
-                                     :f7="queryAllFilterTagIds[transactionTag.id] === true ? 'checkmark_alt' : (queryAllFilterTagIds[transactionTag.id] === false ? 'multiply' : undefined)"
-                                     v-if="isDefined(queryAllFilterTagIds[transactionTag.id])">
-                            </f7-icon>
-                        </template>
-                    </f7-list-item>
-                </template>
+                <f7-list-item link="#" popover-close
+                              :class="{ 'list-item-selected': query.amountFilter }"
+                              :title="tt('Amount')" :footer="query.amountFilter ? queryAmount : ''"
+                              @click="changeAmountFilter(query.amountFilter.split(':')[0] || AmountFilterType.Between.type)"></f7-list-item>
+                <f7-list-item link="#" popover-close
+                              :class="{ 'list-item-selected': query.tagFilter }"
+                              :title="tt('Tags')" :footer="query.tagFilter ? queryTagName : ''"
+                              @click="filterMultipleTags()" v-if="allAvailableTagsCount > 0"></f7-list-item>
+                <f7-list-item link="#" no-chevron popover-close class="text-color-primary"
+                              :title="tt('Clear Custom Filters')"
+                              v-if="query.amountFilter || query.tagFilter"
+                              @click="clearCustomFilters()"></f7-list-item>
             </f7-list>
         </f7-popover>
 
@@ -672,6 +611,7 @@ import { useEnvironmentsStore } from '@/stores/environment.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useTransactionTagsStore } from '@/stores/transactionTag.ts';
+import { useUserStore } from '@/stores/user.ts';
 import { type TransactionMonthList, useTransactionsStore } from '@/stores/transaction.ts';
 
 import { keys } from '@/core/base.ts';
@@ -686,10 +626,9 @@ import {
 import { AmountFilterType } from '@/core/numeral.ts';
 import { TransactionType } from '@/core/transaction.ts';
 import type { TransactionCategory } from '@/models/transaction_category.ts';
-import { type Transaction, TransactionTagFilter } from '@/models/transaction.ts';
+import type { Transaction } from '@/models/transaction.ts';
 
 import {
-    isDefined,
     isNumber,
     objectFieldWithValueToArrayItem
 } from '@/lib/common.ts';
@@ -719,6 +658,7 @@ import {
     transactionTypeToCategoryType
 } from '@/lib/category.ts';
 import { allTransactionPictures } from '@/lib/transaction.ts';
+import { TRANSACTION_LIST_DATE_TYPES, getEssentialItems, isEssentialAccount } from '@/lib/essential_filter.ts';
 
 const props = defineProps<{
     f7route: Router.Route;
@@ -753,8 +693,6 @@ const {
     allCategories,
     allPrimaryCategories,
     allAvailableCategoriesCount,
-    allTransactionTagGroupsWithDefault,
-    allTransactionTagsByGroup,
     allTransactionTags,
     allAvailableTagsCount,
     displayPageTypeName,
@@ -769,15 +707,14 @@ const {
     queryAllFilterTagIds,
     queryAllFilterCategoryIdsCount,
     queryAllFilterAccountIdsCount,
-    queryAllFilterTagIdsCount,
     queryAccountName,
     queryCategoryName,
     queryAmount,
+    queryTagName,
     transactionCalendarMinDate,
     transactionCalendarMaxDate,
     currentMonthTransactionData,
     hasSubCategoryInQuery,
-    hasVisibleTagsInTagGroup,
     isSameAsDefaultTimezoneOffsetMinutes,
     canAddTransaction,
     hasMonthTotalAmount,
@@ -795,6 +732,7 @@ const environmentsStore = useEnvironmentsStore();
 const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
 const transactionTagsStore = useTransactionTagsStore();
+const userStore = useUserStore();
 const transactionsStore = useTransactionsStore();
 
 const loadingError = ref<unknown | null>(null);
@@ -807,6 +745,7 @@ const showCustomDateRangeSheet = ref<boolean>(false);
 const showCustomMonthSheet = ref<boolean>(false);
 const showDeleteActionSheet = ref<boolean>(false);
 
+const defaultAccountId = computed<string>(() => userStore.currentUserDefaultAccountId);
 const textDirection = computed<TextDirection>(() => getCurrentLanguageTextDirection());
 const isDarkMode = computed<boolean>(() => environmentsStore.framework7DarkMode || false);
 
@@ -1378,16 +1317,8 @@ function filterMultipleAccounts(): void {
     props.f7router.navigate('/settings/filter/account?type=transactionListCurrent');
 }
 
-function changeTagFilter(tagFilter: string): void {
-    if (query.value.tagFilter === tagFilter) {
-        return;
-    }
-
-    const changed = transactionsStore.updateTransactionListFilter({
-        tagFilter: tagFilter
-    });
-
-    if (changed) {
+function clearCustomFilters(): void {
+    if (transactionsStore.updateTransactionListFilter({ amountFilter: '', tagFilter: '' })) {
         reload();
     }
 }
@@ -1707,14 +1638,6 @@ html[dir="rtl"] .list.transaction-info-list li.transaction-info .transaction-foo
     overflow-y: auto;
 }
 
-.more-popover-menu .transaction-tag-group {
-    background-color: inherit;
-
-    > small {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-}
 
 .transaction-gallery-list.list > ul {
     overflow: hidden;

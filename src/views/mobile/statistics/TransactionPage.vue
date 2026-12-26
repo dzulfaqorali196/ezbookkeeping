@@ -13,7 +13,7 @@
             </f7-nav-right>
         </f7-navbar>
 
-        <f7-popover class="chart-data-type-popover-menu"
+        <f7-popover class="chart-data-type-popover-menu" @popover:closed="showAllChartDataTypes = false"
                     @popover:open="scrollPopoverToSelectedItem">
             <f7-list dividers>
                 <f7-list-item group-title>
@@ -23,7 +23,7 @@
                               :title="tt(dataType.name)"
                               :class="{ 'list-item-selected': analysisType === StatisticsAnalysisType.CategoricalAnalysis && query.chartDataType === dataType.type }"
                               :key="dataType.type"
-                              v-for="dataType in ChartDataType.values(StatisticsAnalysisType.CategoricalAnalysis)"
+                              v-for="dataType in getChartDataTypes(StatisticsAnalysisType.CategoricalAnalysis)"
                               @click="setChartDataType(StatisticsAnalysisType.CategoricalAnalysis, dataType.type)">
                     <template #after>
                         <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="analysisType === StatisticsAnalysisType.CategoricalAnalysis && query.chartDataType === dataType.type"></f7-icon>
@@ -36,7 +36,7 @@
                               :title="tt(dataType.name)"
                               :class="{ 'list-item-selected': analysisType === StatisticsAnalysisType.TrendAnalysis && query.chartDataType === dataType.type }"
                               :key="dataType.type"
-                              v-for="dataType in ChartDataType.values(StatisticsAnalysisType.TrendAnalysis)"
+                              v-for="dataType in getChartDataTypes(StatisticsAnalysisType.TrendAnalysis)"
                               @click="setChartDataType(StatisticsAnalysisType.TrendAnalysis, dataType.type)">
                     <template #after>
                         <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="analysisType === StatisticsAnalysisType.TrendAnalysis && query.chartDataType === dataType.type"></f7-icon>
@@ -49,12 +49,15 @@
                               :title="tt(dataType.name)"
                               :class="{ 'list-item-selected': analysisType === StatisticsAnalysisType.AssetTrends && query.chartDataType === dataType.type }"
                               :key="dataType.type"
-                              v-for="dataType in ChartDataType.values(StatisticsAnalysisType.AssetTrends)"
+                              v-for="dataType in getChartDataTypes(StatisticsAnalysisType.AssetTrends)"
                               @click="setChartDataType(StatisticsAnalysisType.AssetTrends, dataType.type)">
                     <template #after>
                         <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="analysisType === StatisticsAnalysisType.AssetTrends && query.chartDataType === dataType.type"></f7-icon>
                     </template>
                 </f7-list-item>
+                <f7-list-item link="#" no-chevron class="text-color-primary"
+                              :title="tt('Show All Charts')" v-if="!showAllChartDataTypes"
+                              @click="showAllChartDataTypes = true"></f7-list-item>
             </f7-list>
         </f7-popover>
 
@@ -316,7 +319,7 @@
                               :title="dateRange.displayName"
                               :class="{ 'list-item-selected': queryDateType === dateRange.type }"
                               :key="dateRange.type"
-                              v-for="dateRange in allDateRanges"
+                              v-for="dateRange in getEssentialItems(allDateRanges, STATISTICS_DATE_TYPES, queryDateType)"
                               @click="setDateFilter(dateRange.type)">
                     <template #after>
                         <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="queryDateType === dateRange.type"></f7-icon>
@@ -340,7 +343,7 @@
                               :title="aggregationType.displayName"
                               :class="{ 'list-item-selected': trendDateAggregationType === aggregationType.type }"
                               :key="aggregationType.type"
-                              v-for="aggregationType in allTrendAnalysisDateAggregationTypes"
+                              v-for="aggregationType in getEssentialItems(allTrendAnalysisDateAggregationTypes, STATISTICS_AGGREGATION_TYPES, trendDateAggregationType)"
                               @click="setTrendDateAggregationType(aggregationType.type)">
                     <template #after>
                         <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="trendDateAggregationType === aggregationType.type"></f7-icon>
@@ -352,7 +355,7 @@
                               :title="aggregationType.displayName"
                               :class="{ 'list-item-selected': assetTrendsDateAggregationType === aggregationType.type }"
                               :key="aggregationType.type"
-                              v-for="aggregationType in allAssetTrendsDateAggregationTypes"
+                              v-for="aggregationType in getEssentialItems(allAssetTrendsDateAggregationTypes, STATISTICS_AGGREGATION_TYPES, assetTrendsDateAggregationType)"
                               @click="setAssetTrendsDateAggregationType(aggregationType.type)">
                     <template #after>
                         <f7-icon class="list-item-checked-icon" f7="checkmark_alt" v-if="assetTrendsDateAggregationType === aggregationType.type"></f7-icon>
@@ -430,6 +433,7 @@ import {
     getDateRangeByDateType
 } from '@/lib/datetime.ts';
 import { getIconType } from '@/lib/icon.ts';
+import { STATISTICS_AGGREGATION_TYPES, STATISTICS_DATE_TYPES, getEssentialChartDataTypes, getEssentialItems } from '@/lib/essential_filter.ts';
 import { scrollToSelectedItem } from '@/lib/ui/common.ts';
 import { type Framework7Dom, useI18nUIComponents } from '@/lib/ui/mobile.ts';
 
@@ -496,6 +500,7 @@ const reloading = ref<boolean>(false);
 const showCustomDateRangeSheet = ref<boolean>(false);
 const showCustomMonthRangeSheet = ref<boolean>(false);
 const showMoreActionSheet = ref<boolean>(false);
+const showAllChartDataTypes = ref<boolean>(false);
 
 const textDirection = computed<TextDirection>(() => getCurrentLanguageTextDirection());
 
@@ -526,6 +531,10 @@ const queryChartType = computed<number | undefined>({
 
 function getTransactionItemLinkUrl(itemId: string, dateRange?: TimeRangeAndDateType): string {
     return `/transaction/list?${statisticsStore.getTransactionListPageParams(analysisType.value, itemId, dateRange)}`;
+}
+
+function getChartDataTypes(type: StatisticsAnalysisType): ChartDataType[] {
+    return showAllChartDataTypes.value ? ChartDataType.values(type) : getEssentialChartDataTypes(type, analysisType.value === type ? query.value.chartDataType : undefined);
 }
 
 function init(): void {
@@ -950,7 +959,7 @@ init();
 }
 
 .chart-data-type-popover-menu .popover-inner {
-    max-height: 440px;
+    max-height: min(600px, 75vh);
     overflow-y: auto;
 }
 </style>
