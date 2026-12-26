@@ -1,5 +1,5 @@
 <template>
-    <f7-page class="debt-edit-page" @page:afterin="onPageAfterIn">
+    <f7-page class="debt-edit-page page-with-preview-footer" @page:afterin="onPageAfterIn">
         <f7-navbar>
             <f7-nav-left :class="{ 'disabled': submitting }" :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="tt(title)"></f7-nav-title>
@@ -91,18 +91,18 @@
         </f7-list>
 
         <template #fixed>
-            <div class="debt-edit-footer">
+            <div class="preview-footer">
                 <template v-if="debtAccount && amount > 0">
-                    <div class="debt-edit-preview-row" :key="row.name" v-for="row in previewRows">
+                    <div class="preview-footer-row" :key="row.name" v-for="row in previewRows">
                         <span>{{ row.name }}</span>
-                        <span class="debt-edit-preview-amounts" v-if="row.changed">
-                            <span class="debt-edit-preview-before">{{ row.before }}</span>
+                        <span class="preview-footer-amounts" v-if="row.changed">
+                            <span class="preview-footer-before">{{ row.before }}</span>
                             <f7-icon class="icon-with-direction" f7="arrow_right" size="13px"></f7-icon>
                             <b>{{ row.after }}</b>
                         </span>
-                        <span class="debt-edit-preview-amounts" v-else>
+                        <span class="preview-footer-amounts" v-else>
                             <b>{{ row.before }}</b>
-                            <span class="debt-edit-preview-before">{{ tt('stays the same') }}</span>
+                            <span class="preview-footer-before">{{ tt('stays the same') }}</span>
                         </span>
                     </div>
                     <div class="text-color-orange" v-if="paidTooMuch">{{ tt('This is more than the debt.') }}</div>
@@ -373,46 +373,6 @@ init();
 .debt-edit-sources .item-footer {
     padding-top: 2px;
     line-height: 1.4;
-}
-
-.debt-edit-page .page-content {
-    padding-bottom: calc(190px + var(--f7-safe-area-bottom));
-}
-
-.debt-edit-footer {
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: 500;
-    padding: 12px 16px calc(12px + var(--f7-safe-area-bottom));
-    border-radius: 20px 20px 0 0;
-    background-color: var(--f7-list-strong-bg-color);
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.25);
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-.debt-edit-footer > .button {
-    margin-top: 8px;
-}
-
-.debt-edit-preview-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    column-gap: 12px;
-}
-
-.debt-edit-preview-amounts {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-inline-start: auto;
-    white-space: nowrap;
-}
-
-.debt-edit-preview-before {
-    opacity: 0.6;
 }
 
 .debt-edit-pay-all .button {

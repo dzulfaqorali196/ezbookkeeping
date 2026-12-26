@@ -1074,6 +1074,18 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
         defaultSettings: {},
         dataRequirements: []
     },
+    [OverviewWidgetType.News]: {
+        type: OverviewWidgetType.News,
+        name: 'News',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING,
+            WIDGET_SHOW_TITLE_SETTING
+        ],
+        defaultSettings: {
+            showTitle: true
+        },
+        dataRequirements: []
+    },
     [OverviewWidgetType.PeriodIncomeExpense]: {
         type: OverviewWidgetType.PeriodIncomeExpense,
         name: 'Period Income and Expense',

@@ -4,7 +4,7 @@ import type { TextualYearMonthDay } from '@/core/datetime.ts';
 import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 
 import { isArray, isInteger, isObject, isString } from './common.ts';
-import { parseCategoryBudget } from './safe_to_spend.ts';
+import { getCategoryBudgetAmount, parseCategoryBudget } from './safe_to_spend.ts';
 
 // The prompt template uses this text to tell a budget plan from a custom chart script
 export const BUDGET_PLAN_PREFIX: string = 'BUDGET_PLAN';
@@ -171,11 +171,38 @@ function getItemDate(item: string): string {
 }
 
 // Returns null when the new description is too long to be saved
-export function updateBudgetComment(comment: string, { amount, daily }: CategoryPlanBudget, scope: BudgetPlanScope, { period, budgetDays, startDay }: BudgetPlanContext): string | null {
+export function updateBudgetComment(comment: string, { amount, daily }: CategoryPlanBudget, scope: BudgetPlanScope, context: BudgetPlanContext): string | null {
+    return updateBudgetItems(comment, amount / AMOUNT_FACTOR, (daily ? amount * context.budgetDays : amount) / AMOUNT_FACTOR, daily, scope, context);
+}
+
+// The exact budget of the current period in the stored unit, also for a category with a daily budget
+export function getPeriodBudgetAmount(comment: string, { period, budgetDays, startDay }: BudgetPlanContext): number {
+    const budget = parseCategoryBudget(comment, startDay);
+    return budget ? getCategoryBudgetAmount(budget, period, budgetDays) ?? 0 : 0;
+}
+
+/**
+ * Moves a part of the budget of the current period to another category, the total stays exactly the same.
+ * Returns null when the budget is too small or a description becomes too long.
+ */
+export function moveBudget(sourceComment: string, targetComment: string, amount: number, context: BudgetPlanContext): { source: string, target: string } | null {
+    const sourceAmount = getPeriodBudgetAmount(sourceComment, context) - amount;
+    const targetAmount = getPeriodBudgetAmount(targetComment, context) + amount;
+
+    if (!isInteger(amount) || amount <= 0 || amount % AMOUNT_FACTOR !== 0 || sourceAmount < 0 || targetAmount > BUDGET_PLAN_MAX_AMOUNT * AMOUNT_FACTOR) {
+        return null;
+    }
+
+    const source = updateBudgetItems(sourceComment, 0, sourceAmount / AMOUNT_FACTOR, false, 'period', context);
+    const target = updateBudgetItems(targetComment, 0, targetAmount / AMOUNT_FACTOR, false, 'period', context);
+
+    return source !== null && target !== null ? { source, target } : null;
+}
+
+function updateBudgetItems(comment: string, value: number, periodValue: number, daily: boolean, scope: BudgetPlanScope, { period, startDay }: BudgetPlanContext): string | null {
     const startDate: TextualYearMonthDay = period.startDate;
     const budget = parseCategoryBudget(comment, startDay);
     const hasBudget = !!budget && (budget.amount !== undefined || budget.dailyAmount !== undefined);
-    const value = amount / AMOUNT_FACTOR;
 
     // The amount of the current period is always replaced, otherwise a permanent change has no effect until the next period
     let items = comment.split(/[;\r\n]+/).map(item => item.trim()).filter(item => item && getItemDate(item) !== startDate);
@@ -189,7 +216,7 @@ export function updateBudgetComment(comment: string, { amount, daily }: Category
 
     if (scope === 'period') {
         const index = items.findIndex(isBudgetItem);
-        items.splice(index + 1, 0, `${startDate}=${daily ? value * budgetDays : value}`);
+        items.splice(index + 1, 0, `${startDate}=${periodValue}`);
     }
 
     if (items.join('; ').length > CATEGORY_COMMENT_MAX_LENGTH) {

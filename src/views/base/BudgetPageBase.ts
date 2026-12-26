@@ -6,6 +6,7 @@ import { useSafeToSpendWidgetBase } from '@/views/base/overview/SafeToSpendWidge
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 
 import { CategoryType } from '@/core/category.ts';
+import type { TransactionCategory } from '@/models/transaction_category.ts';
 import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 
 import { BIG_DECIMAL_ZERO, parseBigDecimal } from '@/lib/numeral.ts';
@@ -19,6 +20,8 @@ import {
     getCategoryPlanBudget,
     buildBudgetPlanInput,
     parseBudgetPlan,
+    getPeriodBudgetAmount,
+    moveBudget,
     updateBudgetComment
 } from '@/lib/budget_plan.ts';
 
@@ -30,6 +33,11 @@ export interface BudgetPlanDisplayChange {
     readonly oldAmount: string;
     readonly newAmount: string;
     readonly increased: boolean;
+}
+
+export interface BudgetMoveCategory {
+    readonly category: TransactionCategory;
+    readonly remaining: number; // in the stored unit, negative when more than the budget has been spent
 }
 
 export function useBudgetPageBase(startDay: number, firstBalanceDate: string) {
@@ -77,6 +85,19 @@ export function useBudgetPageBase(startDay: number, firstBalanceDate: string) {
         newAmount: getPlanDisplayAmount(change.amount, change.daily),
         increased: change.amount > (change.oldAmount ?? 0)
     })));
+
+    const moveCategories = computed<BudgetMoveCategory[]>(() => {
+        const currentContext = context.value;
+
+        if (!currentContext) {
+            return [];
+        }
+
+        return planCategories.value.map(({ id, comment, spent }) => ({
+            category: categoriesStore.allTransactionCategoriesMap[id] as TransactionCategory,
+            remaining: getPeriodBudgetAmount(comment, currentContext) - spent
+        }));
+    });
 
     // The difference of the budget for the whole period
     const planDifference = computed<number>(() => (plan.value?.changes ?? []).reduce((total, change) =>
@@ -199,6 +220,29 @@ export function useBudgetPageBase(startDay: number, firstBalanceDate: string) {
         setPlan(null);
     }
 
+    async function moveBudgetToCategory(sourceId: string, targetId: string, amount: number): Promise<void> {
+        const source = categoriesStore.allTransactionCategoriesMap[sourceId];
+        const target = categoriesStore.allTransactionCategoriesMap[targetId];
+        const comments = source && target && sourceId !== targetId && context.value ? moveBudget(source.comment, target.comment, amount, context.value) : null;
+
+        if (!comments) {
+            throw { message: 'Unable to change budgets' };
+        }
+
+        try {
+            await saveComments({ [sourceId]: comments.source, [targetId]: comments.target });
+        } catch (error) {
+            // Only one of the two categories may have been saved, then the total would no longer be the same
+            await undo().catch(() => {});
+            throw error;
+        }
+    }
+
+    // The budget may have been changed in another page
+    function reloadSavedComments(): void {
+        savedComments.value = loadSavedComments();
+    }
+
     async function undo(): Promise<void> {
         await saveComments({ ...savedComments.value });
         setSavedComments({});
@@ -211,6 +255,7 @@ export function useBudgetPageBase(startDay: number, firstBalanceDate: string) {
         planScope,
         // computed states
         canUndo,
+        moveCategories,
         displayTotalBudget,
         displayTotalSpent,
         displayTotalRemaining,
@@ -222,6 +267,8 @@ export function useBudgetPageBase(startDay: number, firstBalanceDate: string) {
         getEditableAmount,
         planSingleChange,
         applyPlan,
+        moveBudgetToCategory,
+        reloadSavedComments,
         undo
     };
 }

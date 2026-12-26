@@ -6,6 +6,8 @@ import {
     type BudgetPlanCategory,
     type BudgetPlanContext,
     getCategoryPlanBudget,
+    getPeriodBudgetAmount,
+    moveBudget,
     buildBudgetPlanInput,
     parseBudgetPlan,
     updateBudgetComment
@@ -112,5 +114,36 @@ describe('budget plan', () => {
 
         expect(update(`budget=300000; ${past}`, 150000, false, 'period')).toBe('budget=300000; 2026-12-25=150000');
         expect(update(`budget=300000; ${'x'.repeat(240)}`, 150000, false, 'period')).toBeNull();
+    });
+
+    test('moves a part of the budget and keeps the total exactly the same', () => {
+        for (const [source, target, amount] of [['budget-harian=40000', 'budget=300000; 2026-12-25=100000', 50000], ['budget=300000', 'catatan', 1], ['budget-harian=33333', 'budget-harian=1000', 12345], ['budget=5000; tipe=khusus', '', 5000]] as [string, string, number][]) {
+            const moved = moveBudget(source, target, amount * 100, context);
+            expect(moved).not.toBeNull();
+            expect(getPeriodBudgetAmount(moved!.source, context)).toBe(getPeriodBudgetAmount(source, context) - amount * 100);
+            expect(getPeriodBudgetAmount(moved!.target, context)).toBe(getPeriodBudgetAmount(target, context) + amount * 100);
+            expect(parseCategoryBudget(moved!.source, 25)?.valid).toBe(true);
+            expect(parseCategoryBudget(moved!.target, 25)?.valid).toBe(true);
+        }
+
+        expect(moveBudget('budget-harian=40000', 'budget=300000; tipe=khusus', 50000 * 100, context)).toEqual({ source: 'budget-harian=40000; 2026-12-25=1150000', target: 'budget=300000; 2026-12-25=350000; tipe=khusus' });
+    });
+
+    test('moving the amount back restores the budgets, and later periods never change', () => {
+        const moved = moveBudget('budget-harian=40000', 'budget=300000', 7700 * 100, context)!;
+        const restored = moveBudget(moved.target, moved.source, 7700 * 100, context)!;
+        const nextPeriod = { ...context, period: getSafeToSpendPeriod(moment('2027-02-01').unix(), 25), budgetDays: 31 };
+
+        expect([getPeriodBudgetAmount(restored.target, context), getPeriodBudgetAmount(restored.source, context)]).toEqual([120000000, 30000000]);
+        expect([getPeriodBudgetAmount(moved.source, nextPeriod), getPeriodBudgetAmount(moved.target, nextPeriod)]).toEqual([124000000, 30000000]);
+    });
+
+    test('rejects amounts which cannot be moved', () => {
+        for (const amount of [0, -100, 150, 1.5, NaN, 30000100]) {
+            expect(moveBudget('budget=300000', 'budget=1', amount, context)).toBeNull();
+        }
+
+        expect(moveBudget('catatan', 'budget=1', 100, context)).toBeNull();
+        expect(moveBudget('budget=300000', 'x'.repeat(250), 100, context)).toBeNull();
     });
 });

@@ -23,6 +23,7 @@ import TextSizeSettingsPage from '@/views/mobile/settings/TextSizeSettingsPage.v
 import PreferencesSettingsPage from '@/views/mobile/settings/PreferencesSettingsPage.vue';
 import OverviewLayoutEditorPage from '@/views/mobile/overview/LayoutEditorPage.vue';
 import BudgetPage from '@/views/mobile/BudgetPage.vue';
+import BudgetMovePage from '@/views/mobile/BudgetMovePage.vue';
 import DebtListPage from '@/views/mobile/debts/ListPage.vue';
 import DebtEditPage from '@/views/mobile/debts/EditPage.vue';
 import ChartColorSchemeSettingsPage from '@/views/mobile/settings/ChartColorSchemeSettingsPage.vue';
@@ -250,6 +251,11 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/budget',
         async: asyncResolve(BudgetPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/budget/move',
+        async: asyncResolve(BudgetMovePage),
         beforeEnter: [checkLogin]
     },
     {

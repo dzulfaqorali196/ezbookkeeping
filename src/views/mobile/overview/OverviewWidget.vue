@@ -44,6 +44,9 @@
 
     <quick-add-widget @navigate="onNavigate" v-else-if="widget.type === OverviewWidgetType.QuickAdd" />
 
+    <news-widget :title="widgetTitle" :show-title="widget.settings['showTitle'] as boolean"
+                 v-else-if="widget.type === OverviewWidgetType.News" />
+
     <period-income-expense-widget :loading="loading" :date-ranges="widget.settings['dateRanges'] as number[]"
                                   v-else-if="widget.type === OverviewWidgetType.PeriodIncomeExpense" />
 
@@ -95,6 +98,7 @@ import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget
 import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
 import SpendingChartWidget from './widgets/SpendingChartWidget.vue';
 import QuickAddWidget from './widgets/QuickAddWidget.vue';
+import NewsWidget from './widgets/NewsWidget.vue';
 import PeriodIncomeExpenseWidget from './widgets/PeriodIncomeExpenseWidget.vue';
 import PeriodNetIncomeAndSavingsRateWidget from './widgets/PeriodNetIncomeAndSavingsRateWidget.vue';
 import ExpenseCategoryRankingWidget from './widgets/ExpenseCategoryRankingWidget.vue';

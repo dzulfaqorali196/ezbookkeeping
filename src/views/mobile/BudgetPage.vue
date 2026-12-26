@@ -1,5 +1,5 @@
 <template>
-    <f7-page ptr @ptr:refresh="reload">
+    <f7-page ptr @ptr:refresh="reload" @page:afterin="reloadSavedComments">
         <f7-navbar>
             <f7-nav-left :back-link="tt('Back')"></f7-nav-left>
             <f7-nav-title :title="tt('Budget')"></f7-nav-title>
@@ -14,6 +14,10 @@
             <f7-list-item :title="tt('Remaining Budget')" :after="displayTotalRemaining"></f7-list-item>
             <f7-list-item :title="tt('Safe to Spend Today')" :after="displaySafeAmount"></f7-list-item>
         </f7-list>
+
+        <div class="margin-horizontal" v-if="displayItems.length">
+            <f7-button large tonal round icon-f7="arrow_right_arrow_left" :text="tt('Move Budget')" :href="getMovePageUrl({})"></f7-button>
+        </div>
 
         <template v-if="isInsightsExplorerCodingAssistantEnabled()">
             <f7-block-title>{{ tt('Change the Plan with AI') }}</f7-block-title>
@@ -37,7 +41,7 @@
         <f7-block-title>{{ tt('Budget for Each Category') }}</f7-block-title>
         <f7-list strong inset dividers class="budget-list">
             <f7-list-item :title="tt('No budget has been set')" v-if="!loading && !displayItems.length"></f7-list-item>
-            <f7-list-item class="item-title-full-line" link="#" no-chevron :key="item.id" v-for="item in displayItems" @click="editBudget(item)">
+            <f7-list-item class="item-title-full-line" link="#" no-chevron :key="item.id" v-for="item in displayItems" @click="selectedItem = item">
                 <template #media>
                     <ItemIcon :icon-type="getCategoryIconType(item.category.iconType)" :icon-id="item.category.icon" :color="item.category.color" />
                 </template>
@@ -54,6 +58,18 @@
                 </template>
             </f7-list-item>
         </f7-list>
+
+        <f7-actions close-by-outside-click close-on-escape :opened="!!selectedItem" @actions:closed="onActionsClosed">
+            <f7-actions-group>
+                <f7-actions-label>{{ displayedItem?.category.name }}</f7-actions-label>
+                <f7-actions-button @click="selectedAction = 'to'">{{ tt('Add from another category') }}</f7-actions-button>
+                <f7-actions-button @click="selectedAction = 'from'">{{ tt('Move to another category') }}</f7-actions-button>
+                <f7-actions-button @click="selectedAction = 'edit'">{{ tt('Change the amount') }}</f7-actions-button>
+            </f7-actions-group>
+            <f7-actions-group>
+                <f7-actions-button bold close>{{ tt('Cancel') }}</f7-actions-button>
+            </f7-actions-group>
+        </f7-actions>
 
         <f7-sheet swipe-to-close swipe-handler=".swipe-handler" class="budget-plan-sheet" style="height: auto"
                   :opened="!!plan" @sheet:closed="setPlan(null)">
@@ -89,7 +105,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -132,6 +148,7 @@ const {
     getEditableAmount,
     planSingleChange,
     applyPlan,
+    reloadSavedComments,
     undo
 } = useBudgetPageBase(startDay, props.f7route.query['firstBalanceDate'] || '');
 
@@ -143,6 +160,9 @@ const loading = ref<boolean>(true);
 const requesting = ref<boolean>(false);
 const saving = ref<boolean>(false);
 const promptText = ref<string>('');
+const selectedItem = ref<SafeToSpendDisplayItem | null>(null);
+const displayedItem = ref<SafeToSpendDisplayItem | null>(null);
+const selectedAction = ref<'to' | 'from' | 'edit' | null>(null);
 
 function showError(error: { message?: string, processed?: boolean, isUpToDate?: boolean }): void {
     if (!error.processed && !error.isUpToDate) {
@@ -171,6 +191,27 @@ function askAI(): void {
         requesting.value = false;
         hideLoading();
     });
+}
+
+function getMovePageUrl(params: { from?: string, to?: string }): string {
+    const query = new URLSearchParams({ startDay: startDay.toString(), firstBalanceDate: props.f7route.query['firstBalanceDate'] || '', ...params });
+    return `/budget/move?${query.toString()}`;
+}
+
+function onActionsClosed(): void {
+    const item = displayedItem.value;
+    const action = selectedAction.value;
+
+    selectedItem.value = null;
+    selectedAction.value = null;
+
+    if (!item || !action) {
+        return;
+    } else if (action === 'edit') {
+        editBudget(item);
+    } else {
+        props.f7router.navigate(getMovePageUrl({ [action]: item.id }));
+    }
 }
 
 function editBudget(item: SafeToSpendDisplayItem): void {
@@ -205,6 +246,13 @@ function undoLastChange(): void {
         hideLoading();
     });
 }
+
+// The name stays visible while the menu is closing
+watch(selectedItem, item => {
+    if (item) {
+        displayedItem.value = item;
+    }
+});
 
 reload();
 </script>
