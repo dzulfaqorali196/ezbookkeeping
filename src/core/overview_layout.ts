@@ -7,6 +7,8 @@ export enum OverviewWidgetType {
     CurrentMonthOverview = 'current-month-overview',
     CurrentMonthExpenseProgress = 'current-month-expense-progress',
     SafeToSpend = 'safe-to-spend',
+    SpendingChart = 'spending-chart',
+    QuickAdd = 'quick-add',
     PeriodIncomeExpense = 'period-income-expense',
     PeriodNetIncomeAndSavingsRate = 'period-net-income-and-savings-rate',
     IncomeExpenseTrend = 'income-expense-trend',
@@ -194,6 +196,12 @@ export enum MobileOverviewWidgetNavigationType {
     Url = 'url',
     AIClipboardTextRecognition = 'ai-clipboard-text-recognition',
     AIImageRecognition = 'ai-image-recognition'
+}
+
+export enum SafeToSpendDisplayMode {
+    Full = 'full',
+    Summary = 'summary',
+    TopCategories = 'top-categories'
 }
 
 export enum AddTransactionButtonDefaultAction {

@@ -22,6 +22,7 @@ import StatisticsSettingsPage from '@/views/mobile/statistics/SettingsPage.vue';
 import TextSizeSettingsPage from '@/views/mobile/settings/TextSizeSettingsPage.vue';
 import PreferencesSettingsPage from '@/views/mobile/settings/PreferencesSettingsPage.vue';
 import OverviewLayoutEditorPage from '@/views/mobile/overview/LayoutEditorPage.vue';
+import BudgetPage from '@/views/mobile/BudgetPage.vue';
 import ChartColorSchemeSettingsPage from '@/views/mobile/settings/ChartColorSchemeSettingsPage.vue';
 import AccountCategoryDisplayOrderSettingsPage from '@/views/mobile/settings/AccountCategoryDisplayOrderSettingsPage.vue';
 import ApplicationCloudSyncSettingsPage from '@/views/mobile/settings/ApplicationCloudSyncSettingsPage.vue';
@@ -242,6 +243,11 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/settings/preferences',
         async: asyncResolve(PreferencesSettingsPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/budget',
+        async: asyncResolve(BudgetPage),
         beforeEnter: [checkLogin]
     },
     {

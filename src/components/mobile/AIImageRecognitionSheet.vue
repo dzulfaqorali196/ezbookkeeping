@@ -16,11 +16,14 @@
             </div>
         </f7-toolbar>
         <f7-page-content class="no-margin-vertical no-padding-vertical">
-            <div class="image-container display-flex justify-content-center" @click="showOpenImage">
+            <div class="image-container display-flex justify-content-center">
                 <img :src="imageSrc" v-if="imageSrc" />
                 <div class="image-container-background display-flex justify-content-center align-items-center text-align-center padding-horizontal" v-if="!imageSrc">
                     <div class="display-inline-flex flex-direction-column" v-if="!loading">
-                        <span>{{ tt('Click here to select a receipt or transaction image') }}</span>
+                        <div class="display-flex justify-content-center margin-bottom">
+                            <f7-button large fill class="margin-horizontal-half" icon-f7="camera" :text="tt('Camera')" @click="showOpenImage(true)"></f7-button>
+                            <f7-button large fill class="margin-horizontal-half" icon-f7="photo" :text="tt('Gallery')" @click="showOpenImage(false)"></f7-button>
+                        </div>
                         <small class="margin-top-half">{{ tt('Uploaded image and personal data will be sent to the large language model, please be aware of potential privacy risks.') }}</small>
                     </div>
                     <span v-else-if="loading">{{ tt('Loading image...') }}</span>
@@ -28,7 +31,8 @@
             </div>
         </f7-page-content>
 
-        <input ref="imageInput" type="file" style="display: none" :accept="`${SUPPORTED_IMAGE_EXTENSIONS};capture=camera`" @change="openImage($event)" />
+        <input ref="imageInput" type="file" style="display: none" :accept="SUPPORTED_IMAGE_EXTENSIONS" @change="openImage($event)" />
+        <input ref="cameraInput" type="file" style="display: none" accept="image/*" capture="environment" @change="openImage($event)" />
     </f7-sheet>
 </template>
 
@@ -71,6 +75,7 @@ const { showCancelableLoading, showToast } = useI18nUIComponents();
 const transactionsStore = useTransactionsStore();
 
 const imageInput = useTemplateRef<HTMLInputElement>('imageInput');
+const cameraInput = useTemplateRef<HTMLInputElement>('cameraInput');
 
 const loading = ref<boolean>(false);
 const recognizing = ref<boolean>(false);
@@ -78,15 +83,19 @@ const cancelRecognizingUuid = ref<string | undefined>(undefined);
 const imageFile = ref<File | null>(null);
 const imageSrc = ref<string | undefined>(undefined);
 
-function loadImage(image: Blob): void {
+function loadImage(image: Blob, recognizeAfterLoaded?: boolean): void {
     loading.value = true;
     imageFile.value = null;
     imageSrc.value = undefined;
 
-    compressJpgImageByQuality(image, ImageUploadQualityType.HD720P).then(blob => {
+    compressJpgImageByQuality(image, ImageUploadQualityType.FHD1080P).then(blob => {
         imageFile.value = KnownFileType.JPG.createFileFromBlob(blob, "image");
         imageSrc.value = URL.createObjectURL(blob);
         loading.value = false;
+
+        if (recognizeAfterLoaded) {
+            confirm();
+        }
     }).catch(error => {
         imageFile.value = null;
         imageSrc.value = undefined;
@@ -96,12 +105,12 @@ function loadImage(image: Blob): void {
     });
 }
 
-function showOpenImage(): void {
+function showOpenImage(useCamera: boolean): void {
     if (loading.value || recognizing.value) {
         return;
     }
 
-    imageInput.value?.click();
+    (useCamera ? cameraInput.value : imageInput.value)?.click();
 }
 
 function openImage(event: Event): void {
@@ -119,7 +128,7 @@ function openImage(event: Event): void {
 
     el.value = '';
 
-    loadImage(image);
+    loadImage(image, true);
 }
 
 function confirm(): void {

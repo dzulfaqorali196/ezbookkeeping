@@ -163,6 +163,13 @@ describe('safe to spend amount', () => {
         expect(calculate('2027-02-25', categories).budget).toBe(300000);
     });
 
+    test('the daily amount follows the amount for the specified period', () => {
+        const daily = (comment: string) => (calculate('2026-12-26', [category('food', comment)], {}, {}, '2026-12-26').items[0]?.dailyBudget?.toDoubleNumber() ?? 0) / 100;
+
+        expect(daily('budget-harian=50000')).toBe(50000);
+        expect(daily('budget-harian=50000; 2026-12-25=1200000')).toBe(40000);
+    });
+
     test('ignores categories without budget and hidden categories without expenses', () => {
         const hidden = category('hidden', 'budget=100000', { hidden: true });
 

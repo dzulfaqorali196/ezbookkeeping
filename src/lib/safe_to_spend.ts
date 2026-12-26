@@ -178,6 +178,7 @@ export function calculateSafeToSpend({ period, startDay, firstBalanceDate, categ
     currencyFraction: number;
 }): SafeToSpendResult {
     const budgetDays = getSafeToSpendBudgetDays(period, firstBalanceDate);
+    const roundingUnit = AMOUNT_FACTOR / (10 ** currencyFraction);
     const items: SafeToSpendItem[] = [];
     let totalBudget: BigDecimal = BIG_DECIMAL_ZERO;
     let totalSpentBeforeToday: BigDecimal = BIG_DECIMAL_ZERO;
@@ -206,7 +207,7 @@ export function calculateSafeToSpend({ period, startDay, firstBalanceDate, categ
         items.push({
             categoryId: category.id,
             budget: budget,
-            dailyBudget: included && categoryBudget.dailyAmount !== undefined ? parseBigDecimal(categoryBudget.dailyAmount) : undefined,
+            dailyBudget: included && categoryBudget.dailyAmount !== undefined ? roundAmount(budget.divide(budgetDays), roundingUnit) : undefined,
             spent: spent,
             spentToday: today,
             remaining: budget.subtract(spent),
@@ -223,7 +224,7 @@ export function calculateSafeToSpend({ period, startDay, firstBalanceDate, categ
         }
     }
 
-    const todayAllowance = roundAmount(totalBudget.subtract(totalSpentBeforeToday).divide(period.remainingDays), AMOUNT_FACTOR / (10 ** currencyFraction));
+    const todayAllowance = roundAmount(totalBudget.subtract(totalSpentBeforeToday).divide(period.remainingDays), roundingUnit);
     const safeAmount = todayAllowance.subtract(totalSpentToday);
 
     return {

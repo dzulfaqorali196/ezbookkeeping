@@ -44,7 +44,7 @@ const tokensStore = useTokensStore();
 const exchangeRatesStore = useExchangeRatesStore();
 
 const f7params = ref<Framework7Parameters>({
-    name: 'ezBookkeeping',
+    name: 'DIFI',
     theme: 'ios',
     colors: {
         primary: '#c67e48'

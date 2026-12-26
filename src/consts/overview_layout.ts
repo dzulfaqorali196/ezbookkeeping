@@ -14,6 +14,7 @@ import {
     type MobileOverviewWidgetDefinition,
     OverviewWidgetType,
     OverviewWidgetDataRequirement,
+    SafeToSpendDisplayMode,
     AddTransactionButtonDefaultAction
 } from '@/core/overview_layout.ts';
 
@@ -1000,6 +1001,25 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
             WIDGET_TITLE_SETTING,
             WIDGET_SHOW_TITLE_SETTING,
             {
+                settingType: 'customSelect',
+                settingName: 'displayMode',
+                displayName: 'Display Mode',
+                selectValues: [
+                    {
+                        name: 'Amount and All Categories',
+                        value: SafeToSpendDisplayMode.Full
+                    },
+                    {
+                        name: 'Amount Only',
+                        value: SafeToSpendDisplayMode.Summary
+                    },
+                    {
+                        name: 'Top Categories Only',
+                        value: SafeToSpendDisplayMode.TopCategories
+                    }
+                ]
+            },
+            {
                 settingType: 'itemCountSelect',
                 settingName: 'startDay',
                 displayName: 'Period Start Day',
@@ -1014,6 +1034,7 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
         ],
         defaultSettings: {
             showTitle: true,
+            displayMode: SafeToSpendDisplayMode.Full,
             startDay: SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY,
             firstBalanceDate: ''
         },
@@ -1022,6 +1043,36 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
             OverviewWidgetDataRequirement.TransactionOverview,
             OverviewWidgetDataRequirement.SafeToSpendStatistics
         ]
+    },
+    [OverviewWidgetType.SpendingChart]: {
+        type: OverviewWidgetType.SpendingChart,
+        name: 'Spending Chart',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING,
+            WIDGET_SHOW_TITLE_SETTING,
+            {
+                settingType: 'itemCountSelect',
+                settingName: 'startDay',
+                displayName: 'Period Start Day',
+                itemCountValues: SAFE_TO_SPEND_WIDGET_START_DAYS
+            }
+        ],
+        defaultSettings: {
+            showTitle: true,
+            startDay: SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY
+        },
+        dataRequirements: [
+            OverviewWidgetDataRequirement.TransactionOverview,
+            OverviewWidgetDataRequirement.DailyTransactionAmounts,
+            OverviewWidgetDataRequirement.SafeToSpendStatistics
+        ]
+    },
+    [OverviewWidgetType.QuickAdd]: {
+        type: OverviewWidgetType.QuickAdd,
+        name: 'Quick Add Buttons',
+        supportsSettings: [],
+        defaultSettings: {},
+        dataRequirements: []
     },
     [OverviewWidgetType.PeriodIncomeExpense]: {
         type: OverviewWidgetType.PeriodIncomeExpense,

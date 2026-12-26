@@ -89,6 +89,11 @@ export function useSafeToSpendWidgetBase(props: CommonSafeToSpendWidgetProps) {
         });
     });
 
+    // The categories which are closest to or over their budget come first
+    const topDisplayItems = computed<SafeToSpendDisplayItem[]>(() => {
+        return displayItems.value.filter(item => item.percent > 0 || item.warning).sort((a, b) => Number(b.overspent) - Number(a.overspent) || b.percent - a.percent).slice(0, 3);
+    });
+
     const hasBudget = computed<boolean>(() => !!result.value && result.value.items.length > 0);
     const displaySafeAmount = computed<string>(() => getDisplayAmount(result.value?.safeAmount ?? BIG_DECIMAL_ZERO));
     const displayTodayAllowance = computed<string>(() => getDisplayAmount(result.value?.todayAllowance ?? BIG_DECIMAL_ZERO));
@@ -232,7 +237,13 @@ export function useSafeToSpendWidgetBase(props: CommonSafeToSpendWidgetProps) {
         displayRemainingDays,
         displayDailyItems,
         displayItems,
+        topDisplayItems,
+        statistics,
+        beforeToday,
+        today,
         isNothingLeft,
-        warnings
+        warnings,
+        // functions
+        getDisplayAmount
     };
 }

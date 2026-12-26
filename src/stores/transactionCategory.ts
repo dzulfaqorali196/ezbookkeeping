@@ -13,6 +13,8 @@ import {
     TransactionCategory,
 } from '@/models/transaction_category.ts';
 
+import { BudgetPlanAssistantType } from '@/models/large_language_model.ts';
+
 import { isEquals } from '@/lib/common.ts';
 import { getFirstVisibleCategoryId } from '@/lib/category.ts';
 import services, { type ApiResponsePromise } from '@/lib/services.ts';
@@ -315,6 +317,40 @@ export const useTransactionCategoriesStore = defineStore('transactionCategories'
         });
     }
 
+    function generateBudgetPlan({ userPrompt, budgetPlanInput }: { userPrompt: string, budgetPlanInput: string }): Promise<string> {
+        return new Promise((resolve, reject) => {
+            services.generateCode({
+                type: BudgetPlanAssistantType.BudgetPlan,
+                userPrompt: userPrompt,
+                code: budgetPlanInput
+            }).then(response => {
+                const data = response.data;
+
+                if (!data || !data.success || !data.result) {
+                    reject({ message: 'Unable to change budgets' });
+                    return;
+                }
+
+                if (data.result.failureReason) {
+                    reject({ message: data.result.failureReason });
+                    return;
+                }
+
+                resolve(data.result.code);
+            }).catch(error => {
+                logger.error('failed to generate budget plan', error);
+
+                if (error.response && error.response.data && error.response.data.errorMessage) {
+                    reject({ error: error.response.data });
+                } else if (!error.processed) {
+                    reject({ message: 'Unable to change budgets' });
+                } else {
+                    reject(error);
+                }
+            });
+        });
+    }
+
     function saveCategory({ category, isEdit, clientSessionId }: { category: TransactionCategory, isEdit: boolean, clientSessionId: string }): Promise<TransactionCategory> {
         return new Promise((resolve, reject) => {
             let promise: ApiResponsePromise<TransactionCategoryInfoResponse>;
@@ -606,6 +642,7 @@ export const useTransactionCategoriesStore = defineStore('transactionCategories'
         resetTransactionCategories,
         loadAllCategories,
         getCategory,
+        generateBudgetPlan,
         saveCategory,
         addCategories,
         addPresetCategories,
