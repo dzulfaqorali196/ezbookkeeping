@@ -112,7 +112,7 @@ reload();
 <style>
 .debt-summary-card {
     background-color: var(--f7-theme-color);
-    color: #fff;
+    color: var(--ebk-on-theme-color);
 }
 
 .debt-summary-card .debt-summary-title {
@@ -145,7 +145,7 @@ reload();
 
 .debt-group-title > small {
     flex: 0 0 auto;
-    opacity: 0.6;
+    color: var(--ebk-muted-text-color);
 }
 
 .debt-list .debt-item-link {
@@ -164,13 +164,16 @@ reload();
 }
 
 .debt-list .debt-item-amount {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    max-width: 62%;
+    white-space: normal;
+    text-align: end;
     font-weight: 600;
 }
 
 .debt-list .debt-item-settled,
 .debt-list .debt-item-link .icon {
-    opacity: 0.5;
+    color: var(--ebk-muted-text-color);
 }
 
 .debt-tools .item-footer {

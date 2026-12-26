@@ -30,6 +30,11 @@
                                      :show-title="widget.settings['showTitle'] as boolean"
                                      v-else-if="widget.type === OverviewWidgetType.CurrentMonthExpenseProgress" />
 
+    <safe-to-spend-hero :loading="loading" :title="widgetTitle"
+                        :start-day="widget.settings['startDay'] as number"
+                        :first-balance-date="widget.settings['firstBalanceDate'] as string"
+                        v-else-if="widget.type === OverviewWidgetType.SafeToSpend && widget.settings['displayMode'] === SafeToSpendDisplayMode.Summary" />
+
     <safe-to-spend-widget :loading="loading" :title="widgetTitle"
                           :show-title="widget.settings['showTitle'] as boolean"
                           :start-day="widget.settings['startDay'] as number"
@@ -43,6 +48,8 @@
                            v-else-if="widget.type === OverviewWidgetType.SpendingChart" />
 
     <quick-add-widget @navigate="onNavigate" v-else-if="widget.type === OverviewWidgetType.QuickAdd" />
+
+    <account-cards-widget :title="widgetTitle" v-else-if="widget.type === OverviewWidgetType.AccountCards" />
 
     <reminders-widget :title="widgetTitle" v-else-if="widget.type === OverviewWidgetType.Reminders" />
 
@@ -98,6 +105,8 @@ import AccountUnreconciledTransactionsWidget from './widgets/AccountUnreconciled
 import MonthlyExpenseOverviewWidget from './widgets/MonthlyExpenseOverviewWidget.vue';
 import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget.vue';
 import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
+import SafeToSpendHero from './widgets/SafeToSpendHero.vue';
+import AccountCardsWidget from './widgets/AccountCardsWidget.vue';
 import SpendingChartWidget from './widgets/SpendingChartWidget.vue';
 import QuickAddWidget from './widgets/QuickAddWidget.vue';
 import NewsWidget from './widgets/NewsWidget.vue';

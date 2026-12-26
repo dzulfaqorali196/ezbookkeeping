@@ -1,0 +1,114 @@
+/** "Petrol": near-black surfaces with a trace of blue green, and one pale accent. The accent is far from the red and the
+    yellow of warnings, so a normal button is never mistaken for a problem. **/
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('@/assets/fonts/plus-jakarta-sans-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('@/assets/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root,
+.ios {
+    --f7-font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.ios,
+.ios.light {
+    --ebk-surface-color: #ffffff;
+    --ebk-raised-surface-color: #e6ecec;
+    --ebk-floating-surface-color: #ffffff;
+    --ebk-muted-text-color: #566365;
+    --ebk-on-theme-color: #ffffff;
+    --ebk-glow-color: #cfe1e2;
+    --ebk-over-color: #c5382a;
+
+    --f7-theme-color: #2a6870;
+    --f7-theme-color-rgb: 42, 104, 112;
+    --f7-theme-color-shade: #215259;
+    --f7-theme-color-tint: #347f89;
+    --f7-text-color: #0f1a1c;
+    --f7-page-bg-color: #f1f4f4;
+    --f7-list-inset-border-radius: 22px;
+    --f7-button-border-radius: 14px;
+    --f7-button-fill-text-color: var(--ebk-on-theme-color);
+    --f7-list-group-title-bg-color: transparent;
+    --f7-list-group-title-text-color: var(--ebk-muted-text-color);
+    --f7-block-title-text-color: var(--f7-text-color);
+    --f7-list-item-after-text-color: var(--ebk-muted-text-color);
+    --f7-list-item-footer-text-color: var(--ebk-muted-text-color);
+
+    .text-color-red {
+        --f7-theme-color-text-color: #c5382a;
+    }
+}
+
+.ios.dark,
+.ios .dark {
+    --ebk-surface-color: #131a1c;
+    --ebk-raised-surface-color: #202a2d;
+    --ebk-floating-surface-color: #1a2325;
+    --ebk-muted-text-color: #98a5a6;
+    --ebk-on-theme-color: #081314;
+    --ebk-glow-color: #1b3a41;
+    --ebk-over-color: #ff8677;
+
+    --f7-theme-color: #a3c9c9;
+    --f7-theme-color-rgb: 163, 201, 201;
+    --f7-theme-color-shade: #89b6b6;
+    --f7-theme-color-tint: #b9d8d8;
+    --f7-text-color: #edf1f0;
+    --f7-page-bg-color: #080b0c;
+    --f7-glass-bg-color: rgba(32, 42, 45, 0.6);
+    --f7-list-group-title-bg-color: transparent;
+    --f7-list-strong-bg-color: var(--ebk-surface-color);
+    --f7-block-strong-bg-color: var(--ebk-surface-color);
+    --f7-card-bg-color: var(--ebk-surface-color);
+    --f7-list-item-border-color: rgba(163, 201, 201, 0.11);
+    --f7-list-item-after-text-color: var(--ebk-muted-text-color);
+    --f7-list-item-footer-text-color: var(--ebk-muted-text-color);
+    --f7-list-group-title-text-color: var(--ebk-muted-text-color);
+    --f7-chip-bg-color: var(--ebk-raised-surface-color);
+    --f7-segmented-strong-bg-color: var(--ebk-raised-surface-color);
+    --f7-segmented-strong-button-active-bg-color: #37464a;
+    --f7-button-tonal-bg-color: var(--ebk-raised-surface-color);
+    --f7-button-tonal-pressed-bg-color: #2b383c;
+    --f7-progressbar-bg-color: var(--ebk-raised-surface-color);
+    --f7-color-red: #ff8677;
+    --f7-color-red-rgb: 255, 134, 119;
+
+    .color-red {
+        --f7-theme-color: #ff8677;
+        --f7-theme-color-rgb: 255, 134, 119;
+    }
+
+    .text-color-red {
+        --f7-theme-color-text-color: #ff8677;
+    }
+}
+
+/** the usual red and green are hard to read on a nearly black page **/
+:root.dark {
+    --ebk-amount-color-red: 255, 134, 119;
+    --ebk-amount-color-green: 92, 200, 180;
+    --ebk-amount-color-blue: 122, 170, 232;
+}
+
+body {
+    /** digits of the same width, so amounts below each other are aligned and do not jump while they change **/
+    font-variant-numeric: tabular-nums;
+}
+
+.ios .segmented .button {
+    padding-inline: 4px;
+}

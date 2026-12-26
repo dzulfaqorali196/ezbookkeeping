@@ -1,0 +1,83 @@
+/** Menus and sheets have large round corners. Nothing in them comes close to a corner, and a long list fades out at the
+    edges instead of being cut off, which also tells that it can be scrolled. **/
+.ios {
+    .popover {
+        --f7-popover-border-radius: 24px;
+        --f7-list-item-padding-horizontal: 20px;
+        background-color: var(--ebk-floating-surface-color);
+        border-radius: var(--f7-popover-border-radius);
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .popover-inner {
+        --ebk-popover-fade: 16px;
+        padding-block: 12px;
+        border-radius: inherit;
+        background: transparent;
+        overscroll-behavior: contain;
+        mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ebk-popover-fade), #000 calc(100% - var(--ebk-popover-fade)), transparent 100%);
+    }
+
+    .popover-inner .list {
+        margin: 0;
+
+        .list-group-title {
+            position: static;
+            padding-top: 8px;
+            background: transparent;
+        }
+
+        ul::before,
+        ul::after,
+        .list-group-title::before {
+            display: none !important;
+        }
+    }
+
+    .popover .list-item-selected > .item-link {
+        color: var(--f7-theme-color);
+    }
+
+    .toast.undo-toast.toast-bottom {
+        inset-inline: 16px;
+        bottom: calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom) + 16px);
+        width: auto;
+        border-radius: 20px;
+        background: var(--ebk-floating-surface-color);
+        color: var(--f7-text-color);
+
+        .toast-button {
+            color: var(--f7-theme-color);
+            font-weight: 700;
+        }
+    }
+
+    .sheet-modal {
+        --f7-sheet-border-radius: 28px;
+        --f7-sheet-bg-color: var(--ebk-floating-surface-color);
+
+        .toolbar-inner {
+            padding-inline: 16px;
+        }
+    }
+
+    .actions-modal {
+        --f7-actions-bg-color: var(--ebk-floating-surface-color);
+    }
+
+    .actions-label {
+        padding-block: 14px 10px;
+    }
+
+    .dialog {
+        --f7-dialog-bg-color: var(--ebk-floating-surface-color);
+    }
+
+    .list-strong.inset > ul {
+        padding-block: 4px;
+    }
+
+    .list-strong.inset .list-group-title:first-child {
+        padding-top: 6px;
+    }
+}

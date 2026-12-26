@@ -609,7 +609,7 @@ const {
     parseAmountFromLocalizedNumerals,
     formatCoordinate
 } = useI18n();
-const { showAlert, showConfirm, showCancelableLoading, showToast, routeBackOnError } = useI18nUIComponents();
+const { showAlert, showConfirm, showCancelableLoading, showToast, showUndoToast, vibrate, routeBackOnError } = useI18nUIComponents();
 
 const {
     mode,
@@ -1135,6 +1135,27 @@ function openDebtPage(params: string): void {
     props.f7router.navigate(`/debt/add?${params}`, { reloadCurrent: true });
 }
 
+// A payment also changes the installments of the debt, so removing only the transaction would not undo it
+function showAddedTransaction(savedTransaction: Transaction): void {
+    if ([savedTransaction.sourceAccountId, savedTransaction.destinationAccountId].some(accountId => accountsStore.allAccountsMap[accountId]?.isLiability)) {
+        showToast('You have added a new transaction');
+        return;
+    }
+
+    showUndoToast('Transaction saved', () => {
+        transactionsStore.deleteTransaction({
+            transaction: savedTransaction,
+            defaultCurrency: defaultCurrency.value
+        }).then(() => {
+            showToast('The transaction has been removed');
+        }).catch(error => {
+            if (!error.processed) {
+                showToast(error.message || error);
+            }
+        });
+    });
+}
+
 function save(afterAction: AfterSaveAction): void {
     const router = props.f7router;
 
@@ -1161,10 +1182,11 @@ function save(afterAction: AfterSaveAction): void {
                 clientSessionId: clientSessionId.value
             });
 
-            (mode.value === TransactionEditPageMode.Add ? saveWithInstallments(transaction.value, saveTransaction) : saveTransaction()).then(() => {
+            (mode.value === TransactionEditPageMode.Add ? saveWithInstallments(transaction.value, saveTransaction) : saveTransaction()).then(savedTransaction => {
                 submitting.value = false;
                 submitted.value = true;
                 hideLoading();
+                vibrate();
 
                 if (mode.value === TransactionEditPageMode.Add && query['noTransactionDraft'] !== 'true' && !addByTemplateId.value && !duplicateFromId.value) {
                     transactionsStore.clearTransactionDraft();
@@ -1176,7 +1198,7 @@ function save(afterAction: AfterSaveAction): void {
                     clientSessionId.value = generateRandomUUID();
                 } else {
                     if (mode.value === TransactionEditPageMode.Add) {
-                        showToast('You have added a new transaction');
+                        showAddedTransaction(savedTransaction);
                     } else if (mode.value === TransactionEditPageMode.Edit) {
                         showToast('You have saved this transaction');
                     }

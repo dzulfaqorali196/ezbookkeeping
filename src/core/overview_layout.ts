@@ -9,6 +9,7 @@ export enum OverviewWidgetType {
     SafeToSpend = 'safe-to-spend',
     SpendingChart = 'spending-chart',
     QuickAdd = 'quick-add',
+    AccountCards = 'account-cards',
     News = 'news',
     Reminders = 'reminders',
     PeriodIncomeExpense = 'period-income-expense',

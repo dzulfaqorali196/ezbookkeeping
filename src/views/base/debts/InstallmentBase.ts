@@ -41,11 +41,13 @@ export interface DueInstallment {
     readonly daysLeft: number;
     readonly displayAmount: string;
     readonly displayDate: string;
+    readonly displayDay: string;
+    readonly displayShortMonth: string;
     readonly displayDaysLeft: string;
 }
 
 export function useInstallmentBase() {
-    const { tt, formatAmountToLocalizedNumeralsWithCurrency, formatGregorianTextualYearMonthDayToLongDate, formatDateTimeToGregorianLikeLongYearMonth } = useI18n();
+    const { tt, formatAmountToLocalizedNumeralsWithCurrency, formatGregorianTextualYearMonthDayToLongDate, formatDateTimeToGregorianLikeLongYearMonth, formatDateTimeToGregorianLikeShortMonth, formatNumberToLocalizedNumerals } = useI18n();
 
     const settingsStore = useSettingsStore();
     const accountsStore = useAccountsStore();
@@ -69,6 +71,8 @@ export function useInstallmentBase() {
             daysLeft: daysLeft,
             displayAmount: getDisplayAmount(item.amount, account.currency),
             displayDate: getDisplayDate(item.date),
+            displayDay: formatNumberToLocalizedNumerals(parseInt(item.date.substring(8), 10)),
+            displayShortMonth: getDisplayShortMonth(item.date),
             displayDaysLeft: getDisplayDaysLeft(daysLeft)
         };
     })).sort((a, b) => a.date.localeCompare(b.date)));
@@ -88,6 +92,11 @@ export function useInstallmentBase() {
 
     function getDisplayDate(date: string): string {
         return formatGregorianTextualYearMonthDayToLongDate(date as TextualYearMonthDay);
+    }
+
+    function getDisplayShortMonth(date: string): string {
+        const dateTime = parseDateTimeFromString(date, 'YYYY-MM-DD');
+        return dateTime ? formatDateTimeToGregorianLikeShortMonth(dateTime) : '';
     }
 
     function getDisplayMonth(month: string): string {

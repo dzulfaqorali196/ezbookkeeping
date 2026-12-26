@@ -341,6 +341,27 @@ export function useI18nUIComponents() {
         });
     }
 
+    function showUndoToast(message: string, undo: () => void): void {
+        f7ready((f7) => {
+            f7.toast.create({
+                text: te(message),
+                position: 'bottom',
+                cssClass: 'undo-toast',
+                closeButton: true,
+                closeButtonText: tt('Undo'),
+                closeTimeout: 6000,
+                on: {
+                    closeButtonClick: undo
+                }
+            }).open();
+        });
+    }
+
+    // Not every device can vibrate, and a browser may refuse it
+    function vibrate(): void {
+        navigator.vibrate?.(15);
+    }
+
     function openExternalUrl(url: string): void {
         const textDirection = getCurrentLanguageTextDirection();
 
@@ -373,6 +394,8 @@ export function useI18nUIComponents() {
         showPrompt: showPrompt,
         showCancelableLoading: showCancelableLoading,
         showToast: showToast,
+        showUndoToast,
+        vibrate,
         openExternalUrl,
         routeBackOnError
     }

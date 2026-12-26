@@ -171,7 +171,7 @@ const props = defineProps<{
 }>();
 
 const { tt, formatAmountToLocalizedNumeralsWithCurrency, formatDateTimeToLongDate, getCategorizedAccountsWithDisplayBalance } = useI18n();
-const { showToast, showConfirm, routeBackOnError } = useI18nUIComponents();
+const { showToast, showConfirm, vibrate, routeBackOnError } = useI18nUIComponents();
 const {
     action,
     source,
@@ -318,6 +318,7 @@ function saveAndGoBack(): void {
     showLoading();
 
     save().then(() => {
+        vibrate();
         showToast(action.value === DebtAction.Pay ? 'The payment has been saved' : 'The debt has been saved');
         props.f7router.back();
     }).catch(showError).finally(() => {

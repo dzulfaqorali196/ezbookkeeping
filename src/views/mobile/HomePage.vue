@@ -1,32 +1,37 @@
 <template>
-    <f7-page ptr @ptr:refresh="reload" @page:afterin="onPageAfterIn">
-        <f7-navbar>
-            <f7-nav-title :title="tt('global.app.title')"></f7-nav-title>
+    <f7-page ptr class="home-page" :class="{ 'home-page-scrolled': scrolled }" @ptr:refresh="reload" @page:afterin="onPageAfterIn" @page:beforeout="pageShown = false">
+        <f7-navbar class="home-navbar">
+            <f7-nav-left class="home-title">{{ tt('global.app.title') }}</f7-nav-left>
+            <f7-nav-right>
+                <f7-link icon-f7="gear_alt" href="/settings" :aria-label="tt('Settings')"></f7-link>
+            </f7-nav-right>
         </f7-navbar>
 
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
 
         <f7-toolbar tabbar icons bottom class="main-tabbar">
+            <f7-link class="link home-tab-current" aria-current="page" @click="scrollToTop">
+                <f7-icon f7="house_fill" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ tt('Home') }}</span>
+            </f7-link>
             <f7-link class="link" href="/transaction/list" :aria-label="tt('Transaction History')">
-                <f7-icon f7="square_list" aria-hidden="true"></f7-icon>
+                <f7-icon f7="list_bullet" aria-hidden="true"></f7-icon>
                 <span class="tabbar-label">{{ tt('History') }}</span>
             </f7-link>
-            <f7-link class="link" href="/account/list" :aria-label="tt('Accounts')">
-                <f7-icon f7="creditcard" aria-hidden="true"></f7-icon>
-                <span class="tabbar-label">{{ tt('Accounts') }}</span>
-            </f7-link>
+            <!-- a tap opens what is used most, a longer press opens everything that can be added -->
             <f7-link id="homepage-add-button" class="link"
                      :aria-label="tt('Add Transaction')"
-                     @click="showAddMenuSheet = true">
-                <f7-icon f7="plus_square" class="ebk-tarbar-big-icon" aria-hidden="true"></f7-icon>
+                     @pointerdown="startHold" @pointerup="cancelHold" @pointerleave="cancelHold" @pointercancel="cancelHold"
+                     @contextmenu.prevent @click="onAddButtonClick">
+                <span class="home-add-icon"><f7-icon :f7="isTransactionFromAITextRecognitionEnabled() ? 'wand_stars' : 'plus'" aria-hidden="true"></f7-icon></span>
+            </f7-link>
+            <f7-link class="link" href="/debt" :aria-label="tt('Debts')">
+                <f7-icon f7="person_2_fill" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ tt('Debts') }}</span>
             </f7-link>
             <f7-link class="link" href="/statistic/transaction" :aria-label="tt('Statistics')">
-                <f7-icon f7="chart_pie" aria-hidden="true"></f7-icon>
+                <f7-icon f7="chart_bar_fill" aria-hidden="true"></f7-icon>
                 <span class="tabbar-label">{{ tt('Statistics') }}</span>
-            </f7-link>
-            <f7-link class="link" href="/settings" :aria-label="tt('Settings')">
-                <f7-icon f7="gear_alt" aria-hidden="true"></f7-icon>
-                <span class="tabbar-label">{{ tt('Settings') }}</span>
             </f7-link>
         </f7-toolbar>
 
@@ -45,7 +50,7 @@ import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/compon
 import AddMenuSheet from '@/components/mobile/AddMenuSheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
-import { ref, computed, useTemplateRef, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, useTemplateRef, onMounted, onUnmounted } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -79,17 +84,21 @@ import {
     parseMobileOverviewLayout
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
+import { isTransactionFromAITextRecognitionEnabled } from '@/lib/server_settings.ts';
+import { takeQuickAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import logger from '@/lib/logger.ts';
 
 type AIImageRecognitionSheetType = InstanceType<typeof AIImageRecognitionSheet>;
+
+const HOLD_DURATION: number = 450;
 
 const props = defineProps<{
     f7router: Router.Router;
 }>();
 
 const { tt } = useI18n();
-const { showToast } = useI18nUIComponents();
+const { showToast, vibrate } = useI18nUIComponents();
 
 const settingsStore = useSettingsStore();
 const accountsStore = useAccountsStore();
@@ -100,8 +109,12 @@ const overviewStore = useOverviewStore();
 const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiImageRecognitionSheet');
 
 const loading = ref<boolean>(true);
+const pageShown = ref<boolean>(true);
+const scrolled = ref<boolean>(false);
 const showAddMenuSheet = ref<boolean>(false);
 const showAIReceiptImageRecognitionSheet = ref<boolean>(false);
+
+let holdTimer: number | undefined = undefined;
 
 const allNormalTransactionTemplates = computed<TransactionTemplate[]>(() => transactionTemplatesStore.allVisibleNormalTemplates);
 
@@ -133,6 +146,7 @@ function init(): void {
             }
 
             loading.value = false;
+            runQuickAction();
         }).catch(error => {
             loading.value = false;
 
@@ -233,6 +247,75 @@ function reloadOverviewData(force: boolean): Promise<unknown>[] {
     return promises;
 }
 
+// Opened with one of the shortcuts of the app icon
+function runQuickAction(): void {
+    const action = takeQuickAction();
+
+    if (action === 'text') {
+        addTransaction();
+    } else if (action === 'receipt') {
+        showAIReceiptImageRecognitionSheet.value = true;
+    } else if (action === 'pay') {
+        props.f7router.navigate('/debt/add?action=pay');
+    }
+}
+
+function addTransaction(): void {
+    if (isTransactionFromAITextRecognitionEnabled()) {
+        addByRecognizingClipboardText();
+    } else {
+        props.f7router.navigate('/transaction/add');
+    }
+}
+
+function startHold(): void {
+    window.clearTimeout(holdTimer);
+    holdTimer = window.setTimeout(() => {
+        ignoreClickOfRelease();
+        vibrate();
+        showAddMenuSheet.value = true;
+    }, HOLD_DURATION);
+}
+
+function cancelHold(): void {
+    window.clearTimeout(holdTimer);
+}
+
+// The menu opens below the finger, so lifting the finger would choose whatever is at that place
+function ignoreClickOfRelease(): void {
+    const ignoreClick = (event: Event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    };
+    const stopIgnoring = () => {
+        window.removeEventListener('pointerup', stopIgnoring);
+        window.removeEventListener('pointercancel', stopIgnoring);
+        // The click comes right after the finger is lifted
+        window.setTimeout(() => window.removeEventListener('click', ignoreClick, true), 100);
+    };
+
+    window.addEventListener('click', ignoreClick, true);
+    window.addEventListener('pointerup', stopIgnoring);
+    window.addEventListener('pointercancel', stopIgnoring);
+}
+
+function onAddButtonClick(): void {
+    cancelHold();
+    addTransaction();
+}
+
+function getPageContent(): Element | null {
+    return document.querySelector('.home-page .page-content');
+}
+
+function onScroll(): void {
+    scrolled.value = (getPageContent()?.scrollTop ?? 0) > 8;
+}
+
+function scrollToTop(): void {
+    getPageContent()?.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function addByRecognizingClipboardText(): void {
     // The text is usually typed by the user, so the clipboard is only read when the user pastes it in the sheet
     props.f7router.navigate('/transaction/add', {
@@ -302,10 +385,16 @@ function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): vo
     }
 }
 
+function reloadOutdatedData(): void {
+    accountsStore.loadAllAccounts({ force: false }).catch(error => logger.warn('failed to reload the accounts', error));
+    reload();
+}
+
 function onPageAfterIn(): void {
+    pageShown.value = true;
+
     if (!loading.value) {
-        accountsStore.loadAllAccounts({ force: false }).catch(error => logger.warn('failed to reload the accounts', error));
-        reload();
+        reloadOutdatedData();
     }
 }
 
@@ -313,12 +402,32 @@ function onPageAfterIn(): void {
 function onVisibilityChange(): void {
     if (document.visibilityState === 'visible' && !loading.value && isUserLogined() && isUserUnlocked()) {
         overviewStore.updateTransactionOverviewInvalidState(true);
-        reload();
+
+        if (accountsStore.accountListStateInvalid) {
+            reloadOutdatedData();
+        } else {
+            // The page is reloaded because of this
+            accountsStore.updateAccountListInvalidState(true);
+        }
     }
 }
 
-onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange));
-onUnmounted(() => document.removeEventListener('visibilitychange', onVisibilityChange));
+onMounted(() => {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    getPageContent()?.addEventListener('scroll', onScroll, { passive: true });
+});
+
+onUnmounted(() => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    cancelHold();
+});
+
+// The last transaction can be undone while this page is already shown
+watch(() => accountsStore.accountListStateInvalid, invalid => {
+    if (invalid && pageShown.value && !loading.value && document.visibilityState === 'visible') {
+        reloadOutdatedData();
+    }
+});
 
 init();
 </script>
@@ -388,14 +497,66 @@ init();
     text-overflow: ellipsis;
 }
 
+.home-navbar .left.home-title {
+    padding-inline-start: 4px;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+/** the light in the corner continues behind the title until something is scrolled below it **/
+.home-navbar .navbar-bg {
+    opacity: 0;
+    transition: opacity 200ms;
+}
+
+.home-page-scrolled .home-navbar .navbar-bg {
+    opacity: 1;
+}
+
+/** one dim light of a single colour in the corner, the grain keeps it from showing bands on a dark screen **/
+.home-page::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 420px;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+        radial-gradient(120% 90% at 100% 0, var(--ebk-glow-color), transparent 70%);
+    mask-image: linear-gradient(to bottom, #000 30%, transparent);
+    pointer-events: none;
+}
+
+.tabbar.main-tabbar .link {
+    color: var(--ebk-muted-text-color);
+}
+
+.tabbar.main-tabbar .link.home-tab-current {
+    color: var(--f7-text-color);
+}
+
 .tabbar.main-tabbar .link i + span.tabbar-label {
     margin-top: var(--ebk-icon-text-margin);
 }
 
-.tabbar.main-tabbar .link i.ebk-tarbar-big-icon {
-    font-size: var(--ebk-big-icon-button-size);
-    width: var(--ebk-big-icon-button-size);
-    height: var(--ebk-big-icon-button-size);
-    line-height: var(--ebk-big-icon-button-size);
+.tabbar.main-tabbar #homepage-add-button {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.tabbar.main-tabbar .home-add-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    margin: 0;
+    border-radius: 18px;
+    background: var(--f7-theme-color);
+    color: var(--ebk-on-theme-color);
 }
 </style>

@@ -8,12 +8,8 @@
 }
 
 .login-page {
-    --ebk-login-page-background-color: #fff;
-    --f7-login-screen-content-bg-color:
-        radial-gradient(circle 110px at calc(100% - 18px) -18px, rgba(var(--ebk-primary-color), 0.08) 0 104px, transparent 110px),
-        radial-gradient(circle 85px at 9px calc(100% + 11px), rgba(var(--ebk-primary-color), 0.05) 0 80px, transparent 85px),
-        radial-gradient(circle at 50% 16%, rgba(var(--ebk-primary-color), 0.06) 0, rgba(var(--ebk-primary-color), 0.02) 180px, transparent 360px),
-        var(--ebk-login-page-background-color);
+    --ebk-login-page-background-color: var(--f7-page-bg-color);
+    --f7-login-screen-content-bg-color: radial-gradient(120% 50% at 100% 0, var(--ebk-glow-color), transparent 70%), var(--ebk-login-page-background-color);
 
     > .page-content {
         background: transparent;
@@ -22,12 +18,8 @@
 
 .dark .login-page,
 .dark.login-page {
-    --ebk-login-page-background-color: #000;
-    --f7-login-screen-content-bg-color:
-        radial-gradient(circle 110px at calc(100% - 18px) -18px, rgba(var(--ebk-primary-color), 0.12) 0 104px, transparent 110px),
-        radial-gradient(circle 85px at 9px calc(100% + 11px), rgba(var(--ebk-primary-color), 0.08) 0 80px, transparent 85px),
-        radial-gradient(circle at 50% 16%, rgba(var(--ebk-primary-color), 0.16) 0, rgba(var(--ebk-primary-color), 0.06) 180px, transparent 360px),
-        var(--ebk-login-page-background-color);
+    --ebk-login-page-background-color: var(--f7-page-bg-color);
+    --f7-login-screen-content-bg-color: radial-gradient(120% 50% at 100% 0, var(--ebk-glow-color), transparent 70%), var(--ebk-login-page-background-color);
 }
 
 .login-page-tile {
@@ -109,7 +101,7 @@
 
     .login-page-primary-action > .list-button {
         background: var(--f7-theme-color);
-        color: #fff;
+        color: var(--ebk-on-theme-color);
         box-shadow: 0 8px 20px rgba(var(--ebk-primary-color), 0.22);
     }
 

@@ -83,6 +83,9 @@ onUnmounted(() => document.removeEventListener('visibilitychange', load));
 <style>
 .news-widget .news-day {
     margin-inline-start: auto;
+    min-width: 0;
+    white-space: normal;
+    text-align: end;
 }
 
 .news-widget .news-intro {

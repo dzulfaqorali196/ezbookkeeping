@@ -3,7 +3,7 @@ from html import escape
 
 MONTHS = 'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split()
 FONT = "font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif"
-BRAND, RED, ORANGE, INK, MUTED, LINE = '#b8693a', '#c62828', '#b85c00', '#1f1a17', '#6f6660', '#ece5df'
+BRAND, RED, ORANGE, INK, MUTED, LINE = '#2a6870', '#c62828', '#b85c00', '#0f1a1c', '#566365', '#dfe7e7'
 
 
 def rupiah(amount):
@@ -34,7 +34,7 @@ def plain(due, upcoming, url):
 
 def _due_row(item, first):
     left, name, amount, day = item
-    color, background = (RED, '#fdecea') if left < 0 else (ORANGE, '#fff2e2') if left <= 1 else (BRAND, '#f8eee7')
+    color, background = (RED, '#fdecea') if left < 0 else (ORANGE, '#fff2e2') if left <= 1 else (BRAND, '#e6efef')
     border = '' if first else f'border-top:1px solid {LINE};'
     return f'''<tr><td style="{border}padding:18px 24px;{FONT}">
 <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:{background};color:{color};font-size:13px;font-weight:600">{when(left).capitalize()}</span>
@@ -59,9 +59,9 @@ def html(due, upcoming, url):
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{''.join(map(_upcoming_row, upcoming))}</table></td></tr>''' if upcoming else ''
     return f'''<!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Pengingat cicilan</title></head>
-<body style="margin:0;padding:0;background:#f4efeb">
+<body style="margin:0;padding:0;background:#f1f4f4">
 <div style="display:none;max-height:0;overflow:hidden">{escape(', '.join(f'{name} {when(left)}' for left, name, *_ in due))}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4efeb"><tr><td align="center" style="padding:20px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f4f4"><tr><td align="center" style="padding:20px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:460px">
 <tr><td style="padding:4px 12px 14px;{FONT};font-size:18px;font-weight:700;letter-spacing:.5px;color:{BRAND}">DIFI <span style="font-weight:400;letter-spacing:0;color:{MUTED};font-size:14px">&nbsp;Pengingat cicilan</span></td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:20px;overflow:hidden">

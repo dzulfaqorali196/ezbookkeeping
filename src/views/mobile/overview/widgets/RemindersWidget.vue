@@ -7,9 +7,10 @@
         <f7-list-item class="item-title-full-line" :key="item.key" v-for="item in visibleInstallments">
             <template #title>
                 <div class="reminders-item">
+                    <span class="reminders-item-date" role="img" :aria-label="item.displayDate"><small>{{ item.displayShortMonth }}</small><b>{{ item.displayDay }}</b></span>
                     <f7-link class="reminders-item-text" :href="`/debt/schedule?accountId=${item.account.id}`">
-                        <span>{{ item.account.name }} · <b>{{ item.displayAmount }}</b></span>
-                        <small :class="item.daysLeft < 0 ? 'text-color-red' : (item.daysLeft <= 3 ? 'text-color-orange' : 'reminders-item-date')">{{ item.displayDaysLeft }} · {{ item.displayDate }}</small>
+                        <b>{{ item.account.name }}</b>
+                        <small :class="item.daysLeft < 0 ? 'text-color-red' : (item.daysLeft <= 3 ? 'text-color-orange' : 'reminders-item-hint')">{{ getHomeAmount(item) }}, {{ item.displayDaysLeft.toLowerCase() }}</small>
                     </f7-link>
                     <f7-button small round :fill="item.daysLeft <= 3" :tonal="item.daysLeft > 3" :text="tt('Pay')" :href="getPayUrl(item)"></f7-button>
                 </div>
@@ -26,6 +27,10 @@ import { useI18n } from '@/locales/helpers.ts';
 import { type DueInstallment, useInstallmentBase } from '@/views/base/debts/InstallmentBase.ts';
 import { usePeriodSummaryBase } from '@/views/base/PeriodSummaryBase.ts';
 
+import { useSettingsStore } from '@/stores/setting.ts';
+
+import { DISPLAY_HIDDEN_AMOUNT } from '@/consts/numeral.ts';
+
 import { getDaysUntil } from '@/lib/installment.ts';
 
 const REMINDER_DAYS: number = 14;
@@ -36,7 +41,8 @@ defineProps<{
     title?: string;
 }>();
 
-const { tt } = useI18n();
+const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
+const settingsStore = useSettingsStore();
 const { today, dueInstallments, updateToday, getPayUrl } = useInstallmentBase();
 const { periodSettings, getPeriod } = usePeriodSummaryBase();
 
@@ -48,6 +54,11 @@ const showSummary = computed<boolean>(() => {
     // There is nothing to summarize before the first balance was recorded
     return getDaysUntil(today.value, startDate) < SUMMARY_DAYS && !(periodSettings.value.firstBalanceDate >= startDate);
 });
+
+// The amounts of the home page are hidden together
+function getHomeAmount(item: DueInstallment): string {
+    return settingsStore.appSettings.showAmountInHomePage ? item.displayAmount : formatAmountToLocalizedNumeralsWithCurrency(DISPLAY_HIDDEN_AMOUNT, item.account.currency);
+}
 
 onMounted(() => document.addEventListener('visibilitychange', updateToday));
 onUnmounted(() => document.removeEventListener('visibilitychange', updateToday));
@@ -81,8 +92,26 @@ onUnmounted(() => document.removeEventListener('visibilitychange', updateToday))
     margin: 0;
 }
 
+.reminders-widget .reminders-item-hint {
+    color: var(--ebk-muted-text-color);
+}
+
 .reminders-widget .reminders-item-date {
-    opacity: 0.6;
+    display: flex;
+    flex: 0 0 46px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--ebk-raised-surface-color);
+    line-height: 1.2;
+}
+
+.reminders-widget .reminders-item-date > small {
+    color: var(--f7-theme-color);
+    font-size: 12px;
+    font-weight: 600;
 }
 
 .reminders-widget .reminders-item > .button {

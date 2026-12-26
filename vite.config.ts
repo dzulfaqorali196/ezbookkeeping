@@ -160,8 +160,8 @@ export default defineConfig(() => {
                     name: 'DIFI',
                     short_name: 'DIFI',
                     description: 'Dzul\'s Intelligent Finance Diary, based on ezBookkeeping.',
-                    theme_color: '#C67E48',
-                    background_color: '#F6F7F8',
+                    theme_color: '#080b0c',
+                    background_color: '#080b0c',
                     start_url: './',
                     scope: './',
                     display: 'standalone',
@@ -184,6 +184,11 @@ export default defineConfig(() => {
                             type: 'image/png',
                             purpose: 'maskable'
                         }
+                    ],
+                    shortcuts: [
+                        { name: 'Ketik catatan', short_name: 'Ketik', url: './mobile?quick=text#/', icons: [{ src: 'img/difi-192.png', sizes: '192x192', type: 'image/png' }] },
+                        { name: 'Foto struk', short_name: 'Struk', url: './mobile?quick=receipt#/', icons: [{ src: 'img/difi-192.png', sizes: '192x192', type: 'image/png' }] },
+                        { name: 'Bayar hutang', short_name: 'Bayar', url: './mobile?quick=pay#/', icons: [{ src: 'img/difi-192.png', sizes: '192x192', type: 'image/png' }] }
                     ],
                     share_target: {
                         action: './__share__image__',

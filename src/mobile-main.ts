@@ -49,6 +49,8 @@ import '@vuepic/vue-datepicker/dist/main.css';
 
 import { getI18nOptions } from '@/locales/helpers.ts';
 
+import { saveQuickActionFromUrl } from '@/lib/quick_action.ts';
+
 import PinCodeInput from '@/components/common/PinCodeInput.vue';
 import MapView from '@/components/common/MapView.vue';
 import DateTimePicker from '@/components/common/DateTimePicker.vue';
@@ -137,6 +139,8 @@ Framework7.use([
     Framework7PhotoBrowser,
     Framework7Vue
 ]);
+
+saveQuickActionFromUrl();
 
 const app = createApp(App);
 const pinia = createPinia();

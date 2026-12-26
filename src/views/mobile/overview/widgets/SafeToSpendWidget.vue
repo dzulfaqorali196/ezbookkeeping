@@ -4,7 +4,7 @@
             <small>{{ title || tt(displayMode === SafeToSpendDisplayMode.TopCategories ? 'Budget' : 'Safe to Spend Today') }}</small>
             <f7-link class="safe-to-spend-more" :href="budgetPageUrl" v-if="displayMode === SafeToSpendDisplayMode.TopCategories"><small>{{ tt('View All') }}</small></f7-link>
         </f7-list-item>
-        <f7-list-item class="item-title-full-line" :link="hasBudget && displayMode === SafeToSpendDisplayMode.Summary ? budgetPageUrl : undefined" no-chevron v-if="displayMode !== SafeToSpendDisplayMode.TopCategories">
+        <f7-list-item class="item-title-full-line" v-if="displayMode !== SafeToSpendDisplayMode.TopCategories">
             <template #title>
                 <div class="overview-widget-primary-amount safe-to-spend-amount skeleton-text" v-if="loading && !result">0.00 USD</div>
                 <div class="overview-widget-primary-amount safe-to-spend-amount" :class="{ 'text-color-red': isNothingLeft }" v-else-if="hasBudget">{{ displaySafeAmount }}</div>
@@ -15,11 +15,11 @@
                     <span>{{ item.name }}</span>
                     <span :class="{ 'text-color-red': item.overspent }">{{ item.amount }}</span>
                 </div>
-                <div class="overview-transaction-footer name-and-amount" v-if="displayMode !== SafeToSpendDisplayMode.Summary">
+                <div class="overview-transaction-footer name-and-amount">
                     <span>{{ tt('Spent today') }}</span>
                     <span>{{ displaySpentToday }}</span>
                 </div>
-                <div class="overview-transaction-footer name-and-amount" v-if="displayMode !== SafeToSpendDisplayMode.Summary">
+                <div class="overview-transaction-footer name-and-amount">
                     <span>{{ tt('Today\'s allowance') }}</span>
                     <span>{{ displayTodayAllowance }}</span>
                 </div>
@@ -89,13 +89,7 @@ const {
 
 const budgetPageUrl = computed<string>(() => `/budget?startDay=${props.startDay}&firstBalanceDate=${encodeURIComponent(props.firstBalanceDate || '')}`);
 
-const visibleItems = computed<SafeToSpendDisplayItem[]>(() => {
-    if (props.displayMode === SafeToSpendDisplayMode.Summary) {
-        return [];
-    }
-
-    return props.displayMode === SafeToSpendDisplayMode.TopCategories ? topDisplayItems.value : displayItems.value;
-});
+const visibleItems = computed<SafeToSpendDisplayItem[]>(() => props.displayMode === SafeToSpendDisplayMode.TopCategories ? topDisplayItems.value : displayItems.value);
 </script>
 
 <style>

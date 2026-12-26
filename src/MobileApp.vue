@@ -47,7 +47,7 @@ const f7params = ref<Framework7Parameters>({
     name: 'DIFI',
     theme: 'ios',
     colors: {
-        primary: '#c67e48'
+        primary: '#2a6870'
     },
     routes: routes,
     darkMode: (() => {
@@ -124,15 +124,15 @@ function setThemeColorMeta(darkMode: boolean | undefined): void {
 
     if (darkMode) {
         if (hasBackdrop.value) {
-            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#0b0b0b');
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#050708');
         } else {
-            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#121212');
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#080b0c');
         }
     } else {
         if (hasBackdrop.value) {
             document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#949495');
         } else {
-            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f6f6f8');
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f1f4f4');
         }
     }
 }
