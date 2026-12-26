@@ -1,7 +1,7 @@
 import email
 import email.policy
 import unittest
-from datetime import datetime
+from datetime import date, datetime
 
 import jago
 
@@ -236,6 +236,42 @@ class ProcessTest(unittest.TestCase):
     def test_dry_run_changes_nothing(self):
         self.run_mail(payment(), dry=True)
         self.assertEqual((self.difi.items, self.state['records'], self.state['claimed']), ([], [], []))
+
+
+class ReminderTest(unittest.TestCase):
+    PLAN = 'catatan; cicilan=1.000 x3 mulai 2027-01-31; cicilan=5000 x1 mulai 2027-02-01'
+
+    def accounts(self, owed=8000, **others):
+        debt = {'name': 'Aplikasi', 'comment': self.PLAN, 'balance': str(-owed * 100), **others}
+        return [{'category': 5, 'name': 'Hutang', 'subAccounts': [debt]}, {'category': 1, 'name': 'Dompet', 'balance': '-800000', 'comment': self.PLAN}]
+
+    def test_payments_settle_the_earliest_installments(self):
+        show = lambda owed: [(f'{day:%m-%d}', amount) for day, amount in jago.unpaid_installments(self.PLAN, owed)]
+        self.assertEqual(show(8000), [('01-31', 1000), ('02-01', 5000), ('02-28', 1000), ('03-31', 1000)])
+        self.assertEqual(show(6500), [('02-01', 4500), ('02-28', 1000), ('03-31', 1000)])
+        self.assertEqual((show(0), len(show(99999)), jago.unpaid_installments('', 500)), ([], 4, []))
+
+    def test_days_of_reminders(self):
+        days = [day for day in range(1, 32) if jago.reminders(self.accounts(1000), date(2027, 3, day))]
+        self.assertEqual(days, [28, 30, 31])
+        self.assertEqual([day for day in range(1, 13) if jago.reminders(self.accounts(1000), date(2027, 4, day))], [3, 6, 9, 12])
+        self.assertEqual(jago.reminders(self.accounts(), date(2027, 1, 31)), ['Aplikasi Rp1.000, jatuh tempo hari ini (31/01/2027)', 'Aplikasi Rp5.000, jatuh tempo besok (01/02/2027)'])
+        self.assertEqual(jago.reminders(self.accounts(hidden=True), date(2027, 1, 31)), [])
+
+    def test_one_email_each_day_and_again_after_a_failure(self):
+        difi, sent, state = FakeDifi(), [], {}
+        difi.call = lambda path, body=None: self.accounts()
+        run = lambda hour, send, **config: jago.remind({'remind_to': 'a@contoh.id', **config}, state, difi, datetime(2027, 1, 31, hour, tzinfo=jago.WIB), send)
+        self.assertIsNone(run(6, None))
+        self.assertIsNone(run(9, None, remind_to=''))
+
+        def broken(*_):
+            raise OSError('putus')
+        self.assertRaises(OSError, run, 8, broken)
+        self.assertIn('2', run(8, lambda config, subject, text: sent.append((subject, text))))
+        self.assertIsNone(run(9, None))
+        self.assertEqual(sent[0][0], 'DIFI: 2 cicilan perlu dibayar')
+        self.assertIn('- Aplikasi Rp5.000, jatuh tempo besok', sent[0][1])
 
 
 if __name__ == '__main__':

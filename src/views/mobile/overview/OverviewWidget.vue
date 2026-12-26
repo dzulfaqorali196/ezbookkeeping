@@ -44,6 +44,8 @@
 
     <quick-add-widget @navigate="onNavigate" v-else-if="widget.type === OverviewWidgetType.QuickAdd" />
 
+    <reminders-widget :title="widgetTitle" v-else-if="widget.type === OverviewWidgetType.Reminders" />
+
     <news-widget :title="widgetTitle" :show-title="widget.settings['showTitle'] as boolean"
                  v-else-if="widget.type === OverviewWidgetType.News" />
 
@@ -99,6 +101,7 @@ import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
 import SpendingChartWidget from './widgets/SpendingChartWidget.vue';
 import QuickAddWidget from './widgets/QuickAddWidget.vue';
 import NewsWidget from './widgets/NewsWidget.vue';
+import RemindersWidget from './widgets/RemindersWidget.vue';
 import PeriodIncomeExpenseWidget from './widgets/PeriodIncomeExpenseWidget.vue';
 import PeriodNetIncomeAndSavingsRateWidget from './widgets/PeriodNetIncomeAndSavingsRateWidget.vue';
 import ExpenseCategoryRankingWidget from './widgets/ExpenseCategoryRankingWidget.vue';

@@ -1074,6 +1074,15 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
         defaultSettings: {},
         dataRequirements: []
     },
+    [OverviewWidgetType.Reminders]: {
+        type: OverviewWidgetType.Reminders,
+        name: 'Reminders',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING
+        ],
+        defaultSettings: {},
+        dataRequirements: []
+    },
     [OverviewWidgetType.News]: {
         type: OverviewWidgetType.News,
         name: 'News',

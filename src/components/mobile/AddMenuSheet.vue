@@ -35,7 +35,8 @@ import type { TransactionTemplate } from '@/models/transaction_template.ts';
 
 import {
     isTransactionFromAITextRecognitionEnabled,
-    isTransactionFromAIImageRecognitionEnabled
+    isTransactionFromAIImageRecognitionEnabled,
+    isInsightsExplorerCodingAssistantEnabled
 } from '@/lib/server_settings.ts';
 
 interface AddMenuTarget {
@@ -80,6 +81,10 @@ const items = computed<AddMenuItem[]>(() => {
         { title: 'Add a Debt', icon: 'person_badge_plus', url: '/debt/add' },
         { title: 'Pay a Debt', icon: 'checkmark_seal', url: '/debt/add?action=pay' }
     );
+
+    if (isInsightsExplorerCodingAssistantEnabled()) {
+        allItems.push({ title: 'Ask', icon: 'question_circle', url: '/ask' });
+    }
 
     return allItems;
 });

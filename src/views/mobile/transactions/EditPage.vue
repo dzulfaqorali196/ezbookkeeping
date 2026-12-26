@@ -577,8 +577,10 @@ import { generateRandomUUID } from '@/lib/misc.ts';
 import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
 import { getDebtPageParams, isDebtAccount } from '@/lib/debt.ts';
+import { isQuestion } from '@/lib/ask.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
+    isInsightsExplorerCodingAssistantEnabled,
     isTransactionPicturesEnabled,
     getMapProvider
 } from '@/lib/server_settings.ts';
@@ -1274,6 +1276,12 @@ function recognizeText(text: string): void {
     }
 
     if (!text || !text.trim()) {
+        return;
+    }
+
+    if (mode.value === TransactionEditPageMode.Add && pageTypeAndMode?.type === TransactionEditPageType.Transaction && isInsightsExplorerCodingAssistantEnabled() && isQuestion(text)) {
+        submitted.value = true;
+        props.f7router.navigate(`/ask?text=${encodeURIComponent(text.trim())}`, { reloadCurrent: true });
         return;
     }
 

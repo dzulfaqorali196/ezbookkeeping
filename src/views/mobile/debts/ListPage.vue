@@ -21,6 +21,10 @@
             <f7-button large tonal round icon-f7="checkmark_alt" :text="tt('Pay')" :aria-label="tt('Pay a Debt')" href="/debt/add?action=pay" v-if="openDebtCount"></f7-button>
         </div>
 
+        <f7-list strong inset dividers class="debt-tools" v-if="openDebtCount">
+            <f7-list-item :title="tt('Payoff Plan')" :footer="tt('See when every debt is paid off')" link="/debt/plan"></f7-list-item>
+        </f7-list>
+
         <template :key="group.id" v-for="group in groups">
             <f7-block-title class="debt-group-title">
                 <span>{{ group.name }}</span>
@@ -37,6 +41,10 @@
                             <span class="debt-item-amount" :class="{ 'debt-item-settled': item.settled }">{{ item.displayAmount }}</span>
                             <f7-icon class="icon-with-direction" f7="chevron_right" size="14px"></f7-icon>
                         </f7-link>
+                        <f7-link class="debt-item-due" :href="'/debt/schedule?accountId=' + item.account.id" v-if="!item.settled">
+                            <small :class="{ 'text-color-red': (nextDue[item.account.id]?.daysLeft ?? 0) < 0 }" v-if="nextDue[item.account.id]">{{ nextDue[item.account.id]!.displayAmount }} · {{ nextDue[item.account.id]!.displayDate }} ({{ nextDue[item.account.id]!.displayDaysLeft }})</small>
+                            <small v-else>{{ tt('Set due dates') }}</small>
+                        </f7-link>
                         <div class="debt-item-buttons">
                             <f7-button small tonal round :text="tt('Add')" :aria-label="tt('Add a Debt')" :href="'/debt/add?accountId=' + item.account.id"></f7-button>
                             <f7-button small fill round :text="tt('Pay')" :aria-label="tt('Pay a Debt')" :href="'/debt/add?action=pay&accountId=' + item.account.id" v-if="!item.settled"></f7-button>
@@ -49,11 +57,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents } from '@/lib/ui/mobile.ts';
 import { useDebtListPageBase } from '@/views/base/debts/DebtListPageBase.ts';
+import { type DueInstallment, useInstallmentBase } from '@/views/base/debts/InstallmentBase.ts';
 
 import { useAccountsStore } from '@/stores/account.ts';
 
@@ -62,10 +71,21 @@ import { getAccountIconType } from '@/lib/icon.ts';
 const { tt } = useI18n();
 const { showToast } = useI18nUIComponents();
 const { showAccountBalance, groups, displayTotal, openDebtCount } = useDebtListPageBase();
+const { dueInstallments, updateToday } = useInstallmentBase();
 
 const accountsStore = useAccountsStore();
 
 const loading = ref<boolean>(true);
+
+const nextDue = computed<Record<string, DueInstallment>>(() => {
+    const items: Record<string, DueInstallment> = {};
+
+    for (const item of dueInstallments.value) {
+        items[item.account.id] ??= item;
+    }
+
+    return items;
+});
 
 function reload(done?: () => void): void {
     accountsStore.loadAllAccounts({ force: !!done }).catch(error => {
@@ -79,6 +99,8 @@ function reload(done?: () => void): void {
 }
 
 function onPageAfterIn(): void {
+    updateToday();
+
     if (accountsStore.accountListStateInvalid && !loading.value) {
         reload();
     }
@@ -149,6 +171,18 @@ reload();
 .debt-list .debt-item-settled,
 .debt-list .debt-item-link .icon {
     opacity: 0.5;
+}
+
+.debt-tools .item-footer {
+    white-space: normal;
+}
+
+.debt-list .debt-item-due {
+    display: inline-flex;
+    height: auto;
+    min-height: 28px;
+    white-space: normal;
+    text-align: start;
 }
 
 .debt-list .debt-item-buttons {

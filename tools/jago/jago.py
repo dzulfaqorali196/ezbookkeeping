@@ -3,21 +3,24 @@
 Jumlah, waktu, dan nama toko dibaca langsung dari email. AI hanya dipakai untuk memilih kategori.
 Pemakaian: python jago.py [--coba | --terus]
   --coba   hanya menampilkan rencana tanpa mencatat apa pun
-  --terus  memeriksa email setiap 5 menit
+  --terus  memeriksa email setiap 5 menit, dan mengirim pengingat cicilan sekali sehari kalau "remind_to" diisi
 """
+import calendar
 import email
 import email.policy
 import imaplib
 import json
 import os
 import re
+import smtplib
 import socket
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from email.message import EmailMessage
 from email.utils import parseaddr, parsedate_to_datetime
 from html.parser import HTMLParser
 
@@ -333,6 +336,66 @@ def fetch(config, state):
             pass
 
 
+# ---------------------------------------------------------------- pengingat cicilan
+
+def unpaid_installments(comment, owed):
+    """Sama dengan src/lib/installment.ts: yang sudah dibayar terlihat dari sisa hutangnya, mulai dari cicilan paling awal."""
+    items = []
+    for text in re.split(r'[;\r\n]+', comment):
+        m = re.fullmatch(r'cicilan\s*=\s*(\d+|\d{1,3}(?:\.\d{3})+)\s*x\s*(\d{1,3})\s+mulai\s+(\d{4})-(\d\d)-(\d\d)', text.strip(), re.I)
+        for number in range(int(m[2]) if m else 0):
+            year, month = divmod(int(m[3]) * 12 + int(m[4]) - 1 + number, 12)
+            day = min(int(m[5]), calendar.monthrange(year, month + 1)[1])
+            items.append((date(year, month + 1, day), _amount(m[1])))
+    items.sort(key=lambda item: item[0])
+    paid, unpaid = max(0, sum(amount for _, amount in items) - max(0, owed)), []
+    for day, amount in items:
+        settled = min(paid, amount)
+        paid -= settled
+        if amount > settled:
+            unpaid.append((day, amount - settled))
+    return unpaid
+
+
+def reminders(accounts, today):
+    """Cicilan yang perlu diingatkan hari ini: 3 hari sebelumnya, besok, hari ini, dan tiap 3 hari setelah lewat."""
+    lines = []
+    for group in accounts:
+        for account in group.get('subAccounts') or [group]:
+            if group['category'] != DEBT_ACCOUNT or group.get('hidden') or account.get('hidden'):
+                continue
+            for day, amount in unpaid_installments(account.get('comment', ''), -int(account['balance']) // 100):
+                left = (day - today).days
+                if left in (3, 1, 0) or left < 0 and left % 3 == 0:
+                    when = {3: '3 hari lagi', 1: 'besok', 0: 'hari ini'}.get(left, f'sudah lewat {-left} hari')
+                    lines.append((left, f"{account['name']} Rp{amount:,}".replace(',', '.') + f', jatuh tempo {when} ({day:%d/%m/%Y})'))
+    return [line for _, line in sorted(lines)]
+
+
+def remind(config, state, difi, now, send):
+    """Paling banyak satu email sehari, setelah jam 7 pagi. Baru dianggap selesai kalau emailnya terkirim."""
+    today = now.date().isoformat()
+    if not config.get('remind_to') or now.hour < 7 or state.get('reminded') == today:
+        return None
+    lines = reminders(difi.call('accounts/list.json'), now.date())
+    if lines:
+        send(config, 'DIFI: ' + (lines[0] if len(lines) == 1 else f'{len(lines)} cicilan perlu dibayar'),
+             'Cicilan yang perlu dibayar:\n\n' + '\n'.join('- ' + line for line in lines) + '\n\nSetelah membayar, catat di DIFI lewat Hutang > Bayar supaya pengingatnya berhenti.\n')
+    state['reminded'] = today
+    return f'Pengingat cicilan dikirim: {len(lines)}' if lines else None
+
+
+def send_mail(config, subject, text):
+    with open(os.path.join(FOLDER, 'gmail.key')) as file:
+        password = file.read().strip()
+    message = EmailMessage()
+    message['Subject'], message['From'], message['To'] = subject, config['mailbox'], config['remind_to']
+    message.set_content(text)
+    with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=30) as server:
+        server.login(config['mailbox'], password)
+        server.send_message(message)
+
+
 def save(state):
     limit = datetime.now(WIB).timestamp() - 60 * 86400
     state['done'], state['claimed'] = state['done'][-3000:], state['claimed'][-3000:]
@@ -361,11 +424,27 @@ def main():
     except FileNotFoundError:
         state = {'done': [], 'claimed': [], 'records': []}
 
+    with open(os.path.join(FOLDER, 'difi.key')) as file:
+        difi = Difi(config['difi'], file.read().strip())
+
+    if not dry:
+        try:
+            before = state.get('reminded')
+            result = remind(config, state, difi, datetime.now(WIB), send_mail)
+            if result:
+                log(result)
+            if state.get('reminded') != before:
+                state.pop('remind_error', None)
+                save(state)
+        except (RuntimeError, OSError, smtplib.SMTPException) as error:
+            # Pencatatan tetap jalan, pengingatnya dicoba lagi di putaran berikutnya
+            if state.get('remind_error') != str(error):
+                state['remind_error'] = str(error)
+                log(f'GAGAL mengirim pengingat, dicoba lagi nanti: {type(error).__name__} {error}')
+
     messages = fetch(config, state)
     if not messages:
         return
-    with open(os.path.join(FOLDER, 'difi.key')) as file:
-        difi = Difi(config['difi'], file.read().strip())
     difi.load(config['default_account'])
 
     for _, key, message in messages:

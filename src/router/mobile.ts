@@ -26,6 +26,10 @@ import BudgetPage from '@/views/mobile/BudgetPage.vue';
 import BudgetMovePage from '@/views/mobile/BudgetMovePage.vue';
 import DebtListPage from '@/views/mobile/debts/ListPage.vue';
 import DebtEditPage from '@/views/mobile/debts/EditPage.vue';
+import DebtSchedulePage from '@/views/mobile/debts/SchedulePage.vue';
+import DebtPlanPage from '@/views/mobile/debts/PlanPage.vue';
+import SummaryPage from '@/views/mobile/SummaryPage.vue';
+import AskPage from '@/views/mobile/AskPage.vue';
 import ChartColorSchemeSettingsPage from '@/views/mobile/settings/ChartColorSchemeSettingsPage.vue';
 import AccountCategoryDisplayOrderSettingsPage from '@/views/mobile/settings/AccountCategoryDisplayOrderSettingsPage.vue';
 import ApplicationCloudSyncSettingsPage from '@/views/mobile/settings/ApplicationCloudSyncSettingsPage.vue';
@@ -261,6 +265,26 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/debt',
         async: asyncResolve(DebtListPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/debt/schedule',
+        async: asyncResolve(DebtSchedulePage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/debt/plan',
+        async: asyncResolve(DebtPlanPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/summary',
+        async: asyncResolve(SummaryPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/ask',
+        async: asyncResolve(AskPage),
         beforeEnter: [checkLogin]
     },
     {

@@ -10,6 +10,7 @@ export enum OverviewWidgetType {
     SpendingChart = 'spending-chart',
     QuickAdd = 'quick-add',
     News = 'news',
+    Reminders = 'reminders',
     PeriodIncomeExpense = 'period-income-expense',
     PeriodNetIncomeAndSavingsRate = 'period-net-income-and-savings-rate',
     IncomeExpenseTrend = 'income-expense-trend',
