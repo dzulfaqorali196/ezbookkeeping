@@ -94,6 +94,11 @@ const {
     margin-inline-start: 8px;
 }
 
+.safe-to-spend-widget .overview-transaction-footer,
+.safe-to-spend-widget .safe-to-spend-item-footer {
+    line-height: 1.4;
+}
+
 .safe-to-spend-widget .safe-to-spend-item-footer {
     padding-top: 4px;
     white-space: normal;
