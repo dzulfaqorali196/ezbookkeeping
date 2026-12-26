@@ -95,9 +95,7 @@
                 <language-select-button :disabled="loggingInByPassword || loggingInByOAuth2" @error="showToast" />
 
                 <div class="login-page-powered-by margin-top-half">
-                    <span>Powered by</span>
-                    <f7-link @click="openExternalUrl('https://github.com/mayswind/ezbookkeeping')" target="_blank">ezBookkeeping</f7-link>
-                    <span>{{ version }}</span>
+                    <span>{{ tt('global.app.title') }} {{ version }}</span>
                 </div>
             </f7-block-footer>
         </f7-list>
@@ -106,9 +104,7 @@
             <language-select-button :disabled="loggingInByPassword || loggingInByOAuth2" @error="showToast" />
 
             <div class="login-page-powered-by margin-top-half">
-                <span>Powered by</span>
-                <f7-link @click="openExternalUrl('https://github.com/mayswind/ezbookkeeping')" target="_blank">ezBookkeeping</f7-link>
-                <span>{{ version }}</span>
+                <span>{{ tt('global.app.title') }} {{ version }}</span>
             </div>
         </f7-toolbar>
 
@@ -224,7 +220,7 @@ const props = defineProps<{
 }>();
 
 const { tt } = useI18n();
-const { showAlert, showConfirm, showToast, openExternalUrl } = useI18nUIComponents();
+const { showAlert, showConfirm, showToast } = useI18nUIComponents();
 
 const rootStore = useRootStore();
 
