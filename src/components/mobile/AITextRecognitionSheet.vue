@@ -1,6 +1,6 @@
 <template>
     <f7-sheet swipe-to-close swipe-handler=".swipe-handler" style="height:auto"
-              :opened="show" @sheet:open="onSheetOpen" @sheet:closed="onSheetClosed">
+              :opened="show" @sheet:open="onSheetOpen" @sheet:opened="onSheetOpened" @sheet:closed="onSheetClosed">
         <f7-toolbar class="toolbar-with-swipe-handler">
             <div class="swipe-handler"></div>
             <div class="left">
@@ -118,6 +118,10 @@ function close(): void {
 function onSheetOpen(): void {
     pastedText.value = props.initialText || '';
     recognizing.value = false;
+}
+
+function onSheetOpened(): void {
+    document.querySelector<HTMLTextAreaElement>('.sheet-modal.modal-in .clipboard-text-recognition-sheet-content textarea')?.focus();
 }
 
 function onSheetClosed(): void {

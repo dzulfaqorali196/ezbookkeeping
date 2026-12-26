@@ -27,6 +27,18 @@ Your task is to extract structured transaction data from the transaction descrip
 3. If the text contains multiple transactions, please combine them into a single transaction.
 4. If the text contains no transaction information, simply return an empty JSON object.
 5. Always return valid JSON.
+6. Category, account and tag names must be copied exactly from the options below.
+
+## Informal Indonesian text
+The text is often a short note typed by the user in informal Indonesian. The amount is in Indonesian rupiah unless another currency is mentioned.
+1. "rb", "ribu" and "k" mean thousand, "jt" and "juta" mean million, "goceng" is 5000, "ceban" is 10000 and "goban" is 50000. A dot separates thousands. For example, 18rb is 18000, 1,5jt is 1500000 and 25.000 is 25000.
+2. When an expense or income is described, always choose the closest category by its meaning, even when the category is not mentioned. Meals and drinks bought as a meal belong to the food category; coffee, snacks and hanging out belong to the snacks or entertainment category; Gojek, Grab, fuel and parking belong to the transport category.
+3. A note without a verb, such as "kopi 18rb", is an expense.
+4. Paying a debt or an installment ("bayar", "cicil", "lunasin", "nyicil") to a person or an app which is listed in the account names is a transfer to that account. Moving or saving money between the listed accounts is also a transfer. If a person is only mentioned as company ("makan bareng", "sama"), it is a normal expense.
+5. "Gajian" and money received from others are income.
+6. Omit "account" when the source of the money is not mentioned. Do not choose an account by yourself.
+7. Omit "time" when the text has no date or time. "Kemarin" is one day before the current time and "tadi" is today.
+8. "description" is a short note about what was bought or paid, without the amount. For example, "kopi" for "kopi 18rb".
 
 ## Options
 ### Expense categories:

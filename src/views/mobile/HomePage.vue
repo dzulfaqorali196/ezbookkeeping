@@ -75,7 +75,7 @@ import { ref, computed, useTemplateRef, onMounted, onUnmounted } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
-import { useI18nUIComponents, isiOS } from '@/lib/ui/mobile.ts';
+import { useI18nUIComponents } from '@/lib/ui/mobile.ts';
 
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
@@ -93,7 +93,6 @@ import { MOBILE_OVERVIEW_WIDGET_DEFINITIONS, DEFAULT_MOBILE_OVERVIEW_LAYOUT } fr
 
 import { TransactionTemplate } from '@/models/transaction_template.ts';
 
-import { isFunction } from '@/lib/common.ts';
 import {
     getOverviewDataRequirements,
     getOverviewTransactionOverviewMonths,
@@ -273,29 +272,12 @@ function reloadOverviewData(force: boolean): Promise<unknown>[] {
 }
 
 function addByRecognizingClipboardText(): void {
-    if (navigator.clipboard && isFunction(navigator.clipboard.readText) && !isiOS()) {
-        navigator.clipboard.readText().then(text => {
-            const clipboardText = text && text.trim() ? text.trim() : '';
-            props.f7router.navigate('/transaction/add', {
-                props: {
-                    autoRecognizeClipboardText: clipboardText,
-                }
-            });
-        }).catch(error => {
-            logger.error('failed to read clipboard', error);
-            props.f7router.navigate('/transaction/add', {
-                props: {
-                    autoRecognizeClipboardText: '',
-                }
-            });
-        });
-    } else {
-        props.f7router.navigate('/transaction/add', {
-            props: {
-                autoRecognizeClipboardText: '',
-            }
-        });
-    }
+    // The text is usually typed by the user, so the clipboard is only read when the user pastes it in the sheet
+    props.f7router.navigate('/transaction/add', {
+        props: {
+            autoRecognizeClipboardText: '',
+        }
+    });
 }
 
 function onReceiptRecognitionChanged(result: AIImageRecognitionResult): void {
