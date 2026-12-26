@@ -4,10 +4,10 @@ import { getNewsAge, parseNews } from '../news.ts';
 
 describe('news', () => {
     test('reads valid items and skips everything else', () => {
-        const item = { title: ' Suku bunga turun ', url: 'https://contoh.id/a?b=1', source: 'Contoh', time: 100, why: 'Cicilan bisa turun' };
+        const item = { title: ' Suku bunga turun ', url: 'https://contoh.id/a?b=1', source: 'Contoh', time: 100, why: 'Cicilan bisa turun', paid: true };
         expect(parseNews({ finance: [item, null, 'x', { ...item, url: 'javascript:alert(1)' }, { ...item, url: 'http://contoh.id' }, { ...item, title: '' }, { ...item, title: 5 }], technology: 'x' }))
             .toEqual({ finance: [{ ...item, title: 'Suku bunga turun' }], technology: [] });
-        expect(parseNews({ finance: [{ title: 'A', url: 'https://a.id' }] })?.finance).toEqual([{ title: 'A', url: 'https://a.id', source: '', time: 0, why: '' }]);
+        expect(parseNews({ finance: [{ title: 'A', url: 'https://a.id' }] })?.finance).toEqual([{ title: 'A', url: 'https://a.id', source: '', time: 0, why: '', paid: false }]);
         expect(parseNews({ finance: Array.from({ length: 20 }, () => item) })?.finance).toHaveLength(8);
         expect(parseNews(null)).toBeNull();
         expect(parseNews('x')).toBeNull();

@@ -8,6 +8,7 @@ export interface NewsItem {
     readonly source: string;
     readonly time: number;
     readonly why: string;
+    readonly paid: boolean; // most articles of this source can only be read by subscribers
 }
 
 export type News = Record<NewsTopic, NewsItem[]>;
@@ -26,11 +27,11 @@ function parseNewsItems(items: unknown): NewsItem[] {
             continue;
         }
 
-        const { title, url, source, time, why } = item as Record<string, unknown>;
+        const { title, url, source, time, why, paid } = item as Record<string, unknown>;
 
         // The titles and links come from other websites
         if (isString(title) && title.trim() && isString(url) && /^https:\/\/[^\s]+$/i.test(url) && result.length < NEWS_MAX_ITEMS) {
-            result.push({ title: title.trim(), url, source: isString(source) ? source : '', time: isNumber(time) ? time : 0, why: isString(why) ? why.trim() : '' });
+            result.push({ title: title.trim(), url, source: isString(source) ? source : '', time: isNumber(time) ? time : 0, why: isString(why) ? why.trim() : '', paid: paid === true });
         }
     }
 

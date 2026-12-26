@@ -45,7 +45,7 @@ const loadedTime = ref<number>(0);
 
 const items = computed(() => (news.value?.[topic.value] ?? []).map(item => {
     const age = getNewsAge(item.time, loadedTime.value);
-    return { ...item, info: [item.source, age ? tt(`format.misc.${age.unit}`, { n: age.value }) : ''].filter(Boolean).join(' · ') };
+    return { ...item, info: [item.source, age ? tt(`format.misc.${age.unit}`, { n: age.value }) : '', item.paid ? tt('may need a subscription') : ''].filter(Boolean).join(' · ') };
 }));
 
 function load(): void {

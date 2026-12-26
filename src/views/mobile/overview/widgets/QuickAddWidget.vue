@@ -48,6 +48,7 @@ const { tt } = useI18n();
 }
 
 .quick-add-widget > .quick-add-item {
+    padding-inline: 4px;
     font-size: 15px;
     --f7-button-large-text-color: inherit;
 }
