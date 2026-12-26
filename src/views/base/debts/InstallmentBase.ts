@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 
 import type { TextualYearMonthDay } from '@/core/datetime.ts';
+import { TransactionType } from '@/core/transaction.ts';
 import { DISPLAY_HIDDEN_AMOUNT } from '@/consts/numeral.ts';
 
 import type { Account } from '@/models/account.ts';
@@ -13,12 +14,14 @@ import type { Account } from '@/models/account.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import { getCurrentUnixTime, parseDateTimeFromUnixTime, parseDateTimeFromString } from '@/lib/datetime.ts';
 import { generateRandomUUID } from '@/lib/misc.ts';
-import { getDebtAccountGroups, getOwedAmount } from '@/lib/debt.ts';
+import { getDebtAccountGroups, getOwedAmount, isDebtAccount } from '@/lib/debt.ts';
+import logger from '@/lib/logger.ts';
 import {
     type Installment,
     type InstallmentPlan,
     getCommentWithInstallments,
     getDaysUntil,
+    getPlansAfterPayment,
     getUnpaidInstallments,
     parseInstallmentPlans
 } from '@/lib/installment.ts';
@@ -133,6 +136,30 @@ export function useInstallmentBase() {
         await accountsStore.loadAllAccounts({ force: false });
     }
 
+    async function removePaidInstallments(accountId: string, amount: number): Promise<void> {
+        const account = accountsStore.allAccountsMap[accountId];
+        const plans = isDebtAccount(account) ? parseInstallmentPlans(account?.comment ?? '') : [];
+
+        if (account && plans.length) {
+            await saveInstallmentPlans(accountId, getPlansAfterPayment(plans, getOwedAmount(account).toDoubleNumber(), amount));
+        }
+    }
+
+    // Every new transaction of a debt account has to be saved with this function, otherwise paid installments can become due again
+    async function saveWithInstallments<T>(transaction: { type: number, sourceAccountId: string, destinationAccountId: string, destinationAmount: number }, save: () => Promise<T>): Promise<T> {
+        await removePaidInstallments(transaction.sourceAccountId, 0);
+
+        const paidAccount = transaction.type === TransactionType.Transfer ? accountsStore.allAccountsMap[transaction.destinationAccountId] : undefined;
+        const savedTransaction = await save();
+
+        if (paidAccount) {
+            // The payment itself is saved already, so it should not be sent again when only this fails
+            await removePaidInstallments(paidAccount.id, transaction.destinationAmount).catch(error => logger.error('failed to update installments', error));
+        }
+
+        return savedTransaction;
+    }
+
     return {
         // states
         today,
@@ -146,6 +173,7 @@ export function useInstallmentBase() {
         getDisplayMonth,
         getDisplayDaysLeft,
         getPayUrl,
-        saveInstallmentPlans
+        saveInstallmentPlans,
+        saveWithInstallments
     };
 }

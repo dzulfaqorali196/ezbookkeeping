@@ -6,6 +6,7 @@ import {
     getCommentWithInstallments,
     getCommentWithoutInstallments,
     getDaysUntil,
+    getHighestMonthlyInstallments,
     getPlansAfterPayment,
     getRemainingPlans,
     getUnpaidInstallments,
@@ -86,10 +87,23 @@ describe('payment of a debt with a part without a due date', () => {
         expect(getPlansAfterPayment(plans, rp(5000), rp(4000))).toEqual([]);
     });
 
-    test('is not needed when the balance is enough', () => {
-        expect(getPlansAfterPayment(plans, rp(3000), rp(1000))).toBeNull();
-        expect(getPlansAfterPayment(plans, rp(2000), rp(1000))).toBeNull();
-        expect(getPlansAfterPayment([], rp(2000), rp(1000))).toBeNull();
+    test('a later purchase does not make paid installments due again', () => {
+        const paid = getPlansAfterPayment(plans, rp(3000), rp(1000));
+        expect(getUnpaidInstallments(paid, rp(2000 + 5000)).map(item => item.date)).toEqual(['2027-02-28', '2027-03-31']);
+        // Paid in a way which did not change the plans
+        expect(getUnpaidInstallments(getPlansAfterPayment(plans, rp(1000), 0), rp(1000 + 5000)).map(item => item.date)).toEqual(['2027-03-31']);
+    });
+
+    test('nothing changes without a payment, and no plan stays without a debt', () => {
+        expect(getPlansAfterPayment(plans, rp(3000), 0)).toEqual(plans);
+        expect(getPlansAfterPayment(plans, rp(9000), 0)).toEqual(plans);
+        expect(getPlansAfterPayment(plans, rp(-100), rp(100))).toEqual([]);
+        expect(getPlansAfterPayment([], rp(2000), rp(1000))).toEqual([]);
+    });
+
+    test('the highest month does not include what was left over from earlier months', () => {
+        expect(getHighestMonthlyInstallments(getUnpaidInstallments(parseInstallmentPlans('cicilan=300 x6 mulai 2027-01-10; cicilan=50 x1 mulai 2027-03-01'), rp(1850)))).toBe(rp(350));
+        expect(getHighestMonthlyInstallments([])).toBe(0);
     });
 });
 

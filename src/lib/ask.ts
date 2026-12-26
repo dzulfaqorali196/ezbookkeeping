@@ -27,8 +27,9 @@ export interface AskQuery {
 
 const ASK_MAX_AMOUNT: number = 100000000000;
 const AMOUNT_PATTERN: RegExp = /\d\s*(rb|ribu|k|jt|juta)\b|\d{4,}|\d\.\d{3}/i;
-const QUESTION_PATTERN: RegExp = /^(berapa|brp|kapan|apakah|apa aja|boleh|bolehkah|bisa|bisakah|cukup|aman|gimana|bagaimana|how|when|what|can)\b|\b(berapa|brp|kapan)\b/i;
-const QUESTION_WITHOUT_AMOUNT_PATTERN: RegExp = /^(total|sisa|saldo|jatah|budget|hutangku|utangku)\b/i;
+const QUESTION_PATTERN: RegExp = /^(berapa|brp|kapan|apakah|apa aja|boleh|bolehkah|bisa|bisakah|cukup|aman|gimana|bagaimana|how|when|what|can)\b|\b(berapa|brp|kapan|(aman|boleh|bisa|cukup|sanggup)\s+(ga|gak|nggak|ngga|enggak|tidak|kah))(\s+ya)?$/i;
+// A payment notification may also contain such words, but it has an amount
+const QUESTION_WITHOUT_AMOUNT_PATTERN: RegExp = /^(total|sisa|saldo|jatah|budget|hutangku|utangku)\b|\b(berapa|brp|kapan)\b/i;
 
 // A question which is typed in the box for new transactions should not become a transaction
 export function isQuestion(text: string): boolean {

@@ -35,7 +35,7 @@
                 </div>
                 <div class="preview-footer-row">
                     <span>{{ tt('Total Debt') }}</span>
-                    <b class="preview-footer-amounts">{{ getAmountText(debt?.owed ?? 0) }}</b>
+                    <b class="preview-footer-amounts">{{ getDisplayAmount(debt?.owed ?? 0, debt?.account.currency ?? '') }}</b>
                 </div>
                 <div class="text-color-orange" v-if="plans.length && difference !== 0">{{ tt(difference > 0 ? 'format.misc.debtWithoutDueDate' : 'format.misc.installmentsTooHigh', { amount: getAmountText(Math.abs(difference)) }) }}</div>
                 <f7-button large fill round :class="{ 'disabled': loading || saving }" :text="tt('Save')" @click="save"></f7-button>
@@ -78,7 +78,7 @@ const props = defineProps<{
 
 const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
 const { showToast } = useI18nUIComponents();
-const { today, debts, saveInstallmentPlans } = useInstallmentBase();
+const { today, debts, getDisplayAmount, saveInstallmentPlans } = useInstallmentBase();
 
 const accountsStore = useAccountsStore();
 
@@ -116,6 +116,12 @@ function save(): void {
         return;
     } else if (plans.value.some(plan => plan.amount < AMOUNT_FACTOR || !isValidDate(plan.startDate))) {
         showToast('Fill in the amount and the date of every installment');
+        return;
+    }
+
+    // The balance tells what has been paid, so the first installments would count as paid
+    if (plans.value.length && difference.value < 0) {
+        showToast('The installments are more than the debt. Add the rest to the debt first, for example the interest.', 4000);
         return;
     }
 

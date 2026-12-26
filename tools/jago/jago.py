@@ -343,6 +343,11 @@ def unpaid_installments(comment, owed):
     items = []
     for text in re.split(r'[;\r\n]+', comment):
         m = re.fullmatch(r'cicilan\s*=\s*(\d+|\d{1,3}(?:\.\d{3})+)\s*x\s*(\d{1,3})\s+mulai\s+(\d{4})-(\d\d)-(\d\d)', text.strip(), re.I)
+        try:
+            if m:
+                date(int(m[3]), int(m[4]), int(m[5]))
+        except ValueError:
+            continue  # tanggal yang tidak ada juga diabaikan oleh DIFI
         for number in range(int(m[2]) if m else 0):
             year, month = divmod(int(m[3]) * 12 + int(m[4]) - 1 + number, 12)
             day = min(int(m[5]), calendar.monthrange(year, month + 1)[1])
@@ -436,10 +441,11 @@ def main():
             if state.get('reminded') != before:
                 state.pop('remind_error', None)
                 save(state)
-        except (RuntimeError, OSError, smtplib.SMTPException) as error:
+        except Exception as error:
             # Pencatatan tetap jalan, pengingatnya dicoba lagi di putaran berikutnya
             if state.get('remind_error') != str(error):
                 state['remind_error'] = str(error)
+                save(state)
                 log(f'GAGAL mengirim pengingat, dicoba lagi nanti: {type(error).__name__} {error}')
 
     messages = fetch(config, state)

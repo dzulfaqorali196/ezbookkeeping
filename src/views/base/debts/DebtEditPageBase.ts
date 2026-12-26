@@ -32,8 +32,6 @@ import {
 } from '@/lib/datetime.ts';
 import { generateRandomUUID } from '@/lib/misc.ts';
 import { isSubCategoryIdAvailable } from '@/lib/category.ts';
-import { getPlansAfterPayment, getRemainingPlans, parseInstallmentPlans } from '@/lib/installment.ts';
-import logger from '@/lib/logger.ts';
 import {
     type DebtAccountGroup,
     NEW_DEBT_CATEGORY_MARK,
@@ -58,7 +56,7 @@ export interface DebtPreviewRow {
 
 export function useDebtEditPageBase() {
     const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
-    const { saveInstallmentPlans } = useInstallmentBase();
+    const { saveWithInstallments } = useInstallmentBase();
 
     const settingsStore = useSettingsStore();
     const userStore = useUserStore();
@@ -318,20 +316,7 @@ export function useDebtEditPageBase() {
         return (await transactionCategoriesStore.saveCategory({ category, isEdit: false, clientSessionId: generateRandomUUID() })).id;
     }
 
-    // What has been paid follows from the balance, so paid installments are removed before the debt grows
-    async function removePaidInstallments(): Promise<void> {
-        const plans = parseInstallmentPlans(debtAccount.value?.comment ?? '');
-
-        if (action.value === DebtAction.Add && debtAccount.value && plans.length) {
-            await saveInstallmentPlans(debtAccount.value.id, getRemainingPlans(plans, getOwedAmount(debtAccount.value).toDoubleNumber()));
-        }
-    }
-
     async function save(): Promise<Transaction> {
-        await removePaidInstallments();
-
-        const paidPlans = action.value === DebtAction.Pay && debtAccount.value
-            ? getPlansAfterPayment(parseInstallmentPlans(debtAccount.value.comment), getOwedAmount(debtAccount.value).toDoubleNumber(), amount.value) : null;
         const fields = getDebtTransactionFields(action.value, source.value, debtAccountId.value, moneyAccountId.value);
         const transaction = Transaction.createNewTransaction(fields.type, time.value, settingsStore.appSettings.timeZone, timezoneUtcOffset.value);
 
@@ -342,19 +327,14 @@ export function useDebtEditPageBase() {
         transaction.destinationAmount = fields.type === TransactionType.Transfer ? amount.value : 0;
         transaction.comment = comment.value.trim();
 
-        const savedTransaction = await transactionsStore.saveTransaction({
+        const savedTransaction = await saveWithInstallments(transaction, () => transactionsStore.saveTransaction({
             transaction: transaction,
             defaultCurrency: userStore.currentUserDefaultCurrency,
             isEdit: false,
             clientSessionId: clientSessionId
-        });
+        }));
 
         clientSessionId = generateRandomUUID();
-
-        if (paidPlans) {
-            // The payment itself is saved already, so it should not be sent again when only this fails
-            await saveInstallmentPlans(debtAccountId.value, paidPlans).catch(error => logger.error('failed to update installments', error));
-        }
 
         return savedTransaction;
     }

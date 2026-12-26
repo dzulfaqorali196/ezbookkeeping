@@ -532,6 +532,7 @@ import type { PhotoBrowser, Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS, showLoading, hideLoading, closeAllDialog } from '@/lib/ui/mobile.ts';
+import { useInstallmentBase } from '@/views/base/debts/InstallmentBase.ts';
 import {
     TransactionEditPageMode,
     TransactionEditPageType,
@@ -664,6 +665,8 @@ const {
     getDisplayAmount,
     getTransactionPictureUrl
 } = useTransactionEditPageBase(pageTypeAndMode?.type || TransactionEditPageType.Transaction, pageTypeAndMode?.mode, query['type'] ? parseInt(query['type']) : undefined);
+
+const { saveWithInstallments } = useInstallmentBase();
 
 const isSupportClipboard = !!navigator.clipboard;
 
@@ -1151,12 +1154,14 @@ function save(afterAction: AfterSaveAction): void {
             submitting.value = true;
             showLoading(() => submitting.value);
 
-            transactionsStore.saveTransaction({
+            const saveTransaction = () => transactionsStore.saveTransaction({
                 transaction: transaction.value as Transaction,
                 defaultCurrency: defaultCurrency.value,
                 isEdit: mode.value === TransactionEditPageMode.Edit,
                 clientSessionId: clientSessionId.value
-            }).then(() => {
+            });
+
+            (mode.value === TransactionEditPageMode.Add ? saveWithInstallments(transaction.value, saveTransaction) : saveTransaction()).then(() => {
                 submitting.value = false;
                 submitted.value = true;
                 hideLoading();

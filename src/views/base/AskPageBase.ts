@@ -13,6 +13,7 @@ import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useOverviewStore } from '@/stores/overview.ts';
 
 import { CategoryType } from '@/core/category.ts';
+import { DateRange } from '@/core/datetime.ts';
 import { DISPLAY_HIDDEN_AMOUNT } from '@/consts/numeral.ts';
 
 import { BudgetPlanAssistantType } from '@/models/large_language_model.ts';
@@ -104,7 +105,16 @@ export function useAskPageBase() {
     }
 
     async function getSummaryAnswer(query: AskQuery): Promise<AskAnswer> {
-        const summary = await loadSummary(...getRangeTimes(query.range));
+        const categoryType = transactionCategoriesStore.allTransactionCategoriesMap[query.categoryId]?.type;
+
+        // An answer about something else than what was asked would be misleading
+        if (query.accountId || (query.categoryId && (query.intent !== 'spending' || categoryType !== CategoryType.Expense))) {
+            throw { message: 'This question cannot be answered yet' };
+        }
+
+        const [startTime, endTime] = getRangeTimes(query.range);
+        const summary = await loadSummary(startTime, endTime);
+        const summaryUrl = ({ 'this_period': '/summary', 'last_period': '/summary?period=previous' } as Partial<Record<AskRange, string>>)[query.range];
         const rangeName = tt(RANGE_NAMES[query.range]);
         const categoryName = (id: string) => transactionCategoriesStore.allTransactionCategoriesMap[id]?.name ?? tt('Unknown');
         const categoryDetails = summary.categories.slice(0, ASK_MAX_ITEMS).map(item => ({ name: categoryName(item.id), value: getDisplayAmount(item.amount) }));
@@ -113,13 +123,13 @@ export function useAskPageBase() {
             return { title: `${tt('Income')} · ${rangeName}`, value: getDisplayAmount(summary.income, summary.incomplete), details: [] };
         } else if (query.intent === 'top_spending') {
             const highest = summary.categories[0];
-            return { title: `${tt('Where the Money Went')} · ${rangeName}`, value: highest ? categoryName(highest.id) : tt('No expenses in this period'), details: categoryDetails, link: '/summary' };
+            return { title: `${tt('Where the Money Went')} · ${rangeName}`, value: highest ? categoryName(highest.id) : tt('No expenses in this period'), details: categoryDetails, link: summaryUrl };
         } else if (query.categoryId) {
             const amount = summary.categories.find(item => item.id === query.categoryId)?.amount ?? 0;
-            return { title: `${categoryName(query.categoryId)} · ${rangeName}`, value: getDisplayAmount(amount, summary.incomplete), details: [], link: `/transaction/list?categoryIds=${query.categoryId}` };
+            return { title: `${categoryName(query.categoryId)} · ${rangeName}`, value: getDisplayAmount(amount, summary.incomplete), details: [], link: `/transaction/list?categoryIds=${query.categoryId}&dateType=${DateRange.Custom.type}&minTime=${startTime}&maxTime=${endTime}` };
         }
 
-        return { title: `${tt('Expense')} · ${rangeName}`, value: getDisplayAmount(summary.expense, summary.incomplete), details: categoryDetails, link: '/summary' };
+        return { title: `${tt('Expense')} · ${rangeName}`, value: getDisplayAmount(summary.expense, summary.incomplete), details: categoryDetails, link: summaryUrl };
     }
 
     function getBudgetAnswer(query: AskQuery): AskAnswer {
@@ -155,8 +165,10 @@ export function useAskPageBase() {
 
         details.push({ name: tt('Remaining Budget'), value: getDisplayAmount(totalLeft) });
 
-        const fitsBudget = !totalLeft.lessThan(query.amount) && !categoryItem?.remaining.lessThan(query.amount);
-        const fitsToday = !safeAmount.lessThan(query.amount);
+        // Special budgets are not a part of the total and of the daily allowance
+        const fitsCategory = !categoryItem?.remaining.lessThan(query.amount);
+        const fitsBudget = fitsCategory && (!!categoryItem?.special || !totalLeft.lessThan(query.amount));
+        const fitsToday = !!categoryItem?.special || !safeAmount.lessThan(query.amount);
         const amountText = getDisplayAmount(query.amount);
 
         return {
@@ -176,7 +188,7 @@ export function useAskPageBase() {
 
             return {
                 title: tt('format.misc.debtTo', { name: account.name }),
-                value: getBalanceText(getOwedAmount(account).toDoubleNumber(), account.currency),
+                value: getOwedAmount(account).isPositive() ? getBalanceText(getOwedAmount(account).toDoubleNumber(), account.currency) : tt('Paid Off'),
                 details: next ? [{ name: tt('Next Installment'), value: `${next.displayAmount} · ${next.displayDate}` }] : [],
                 link: '/debt'
             };
@@ -223,13 +235,15 @@ export function useAskPageBase() {
         const monthlyAmount = query.amount || getPayoffMonthlyAmount();
         const includedDebts = debts.value.filter(item => item.owed > 0 && item.account.currency === userStore.currentUserDefaultCurrency);
 
-        if (!includedDebts.length) {
+        if (query.accountId && !includedDebts.some(item => item.account.id === query.accountId)) {
+            return getAccountAnswer(query);
+        } else if (!includedDebts.length) {
             return { title: tt('Payoff Plan'), value: tt('No debts, nice!'), tone: 'good', details: [] };
         } else if (!monthlyAmount) {
             return { title: tt('Payoff Plan'), value: tt('Choose how much you can pay each month first'), details: [], link: '/debt/plan' };
         }
 
-        const payoff = calculatePayoff(includedDebts.map(item => ({ id: item.account.id, owed: item.owed, installments: item.unpaid })), monthlyAmount, today.value.substring(0, 7));
+        const payoff = calculatePayoff(includedDebts.map(item => ({ id: item.account.id, owed: item.owed, installments: item.unpaid })), monthlyAmount, getPeriod(0).endDate.substring(0, 7));
         const finishMonth = query.accountId ? payoff.finishMonths[query.accountId] : payoff.months[payoff.months.length - 1]?.month;
         const finished = query.accountId ? !!finishMonth : payoff.finished;
 
@@ -247,7 +261,7 @@ export function useAskPageBase() {
         answer.value = null;
 
         await Promise.all([
-            accountsStore.loadAllAccounts({ force: false }),
+            accountsStore.loadAllAccounts({ force: true }),
             transactionCategoriesStore.loadAllCategories({ force: false }),
             overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings.value.startDay })
         ].map(promise => (promise as Promise<unknown>).catch(error => {

@@ -166,12 +166,12 @@ export function getRemainingPlans(plans: InstallmentPlan[], owed: number): Insta
 }
 
 /**
- * The balance cannot tell what a payment was for when a part of the debt has no due date, so the installments which it settles
- * are removed. Returns null when the balance is enough.
+ * The balance no longer tells what has been paid when a debt grows, so the paid installments are removed from the plans whenever
+ * a payment is saved (with its amount) and before the debt grows (with 0). A new part of the debt then has no due date.
  */
-export function getPlansAfterPayment(plans: InstallmentPlan[], owed: number, amount: number): InstallmentPlan[] | null {
+export function getPlansAfterPayment(plans: InstallmentPlan[], owed: number, amount: number): InstallmentPlan[] {
     const scheduled = plans.reduce((total, plan) => total + plan.amount * plan.count, 0);
-    return plans.length && owed > scheduled ? getRemainingPlans(plans, Math.max(0, scheduled - amount)) : null;
+    return getRemainingPlans(plans, Math.max(0, Math.min(owed, scheduled) - amount));
 }
 
 /**
@@ -228,4 +228,16 @@ export function calculatePayoff(debts: PayoffDebt[], monthlyAmount: number, star
     }
 
     return { months, finished: getRemaining() <= 0, finishMonths };
+}
+
+// The highest total of the installments in one month
+export function getHighestMonthlyInstallments(installments: Installment[]): number {
+    const months: Record<string, number> = {};
+
+    for (const { date, amount } of installments) {
+        const month = date.substring(0, 7);
+        months[month] = (months[month] ?? 0) + amount;
+    }
+
+    return Math.max(0, ...Object.values(months));
 }

@@ -250,6 +250,7 @@ class ReminderTest(unittest.TestCase):
         self.assertEqual(show(8000), [('01-31', 1000), ('02-01', 5000), ('02-28', 1000), ('03-31', 1000)])
         self.assertEqual(show(6500), [('02-01', 4500), ('02-28', 1000), ('03-31', 1000)])
         self.assertEqual((show(0), len(show(99999)), jago.unpaid_installments('', 500)), ([], 4, []))
+        self.assertEqual(jago.unpaid_installments('cicilan=5 x2 mulai 2027-01-00; cicilan=5 x2 mulai 2027-02-31; cicilan=5 x2 mulai 2027-13-01', 500), [])
 
     def test_days_of_reminders(self):
         days = [day for day in range(1, 32) if jago.reminders(self.accounts(1000), date(2027, 3, day))]

@@ -4,11 +4,11 @@ import { buildAskInput, isQuestion, parseAskQuery } from '../ask.ts';
 
 describe('questions', () => {
     test('are told apart from transactions', () => {
-        for (const text of ['makan bulan ini habis berapa', 'Berapa sisa budget transport', 'aman ga jajan 50rb?', 'boleh beli sepatu 300rb', 'kapan lunas', 'cicilan berikutnya kapan', 'sisa budget makan', 'saldo jago', 'kopi 18rb?', 'bisa ga nabung 1jt']) {
+        for (const text of ['makan bulan ini habis berapa', 'Berapa sisa budget transport', 'aman ga jajan 50rb?', 'boleh beli sepatu 300rb', 'kapan lunas', 'cicilan berikutnya kapan', 'sisa budget makan', 'saldo jago', 'kopi 18rb?', 'bisa ga nabung 1jt', 'jajan 50rb aman ga', 'beli hp 3jt boleh gak ya', 'kalo bayar 5jt per bulan lunas kapan']) {
             expect(isQuestion(text), text).toBe(true);
         }
 
-        for (const text of ['kopi 18rb', 'hutang ke budi 1jt', 'bayar hutang budi 500rb', 'total belanja 50rb', 'sisa bayar kos 200.000', 'makan siang 25000', 'gajian 5jt', 'beli apa aja 20rb', 'transfer ke bca 100rb', 'bisabeli 20rb', '']) {
+        for (const text of ['kopi 18rb', 'hutang ke budi 1jt', 'bayar hutang budi 500rb', 'total belanja 50rb', 'sisa bayar kos 200.000', 'makan siang 25000', 'gajian 5jt', 'beli apa aja 20rb', 'transfer ke bca 100rb', 'bisabeli 20rb', 'Pembayaran Rp25.000 berhasil, bayar kapan saja di mana saja', '']) {
             expect(isQuestion(text), text).toBe(false);
         }
     });

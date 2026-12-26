@@ -34,7 +34,7 @@
             </f7-card>
 
             <f7-block class="payoff-warning text-color-orange" v-if="shortageMonths.length">
-                {{ tt('format.misc.payoffShortage', { months: shortageMonths.map(item => getDisplayMonth(item.month)).join(', '), amount: getAmountText(highestDue) }) }}
+                {{ tt('format.misc.payoffShortage', { months: shortageMonths.map(item => getDisplayMonth(item.month)).join(', '), amount: getDebtAmountText(highestDue) }) }}
             </f7-block>
 
             <f7-block-title>{{ tt('Order of Payment') }}</f7-block-title>
@@ -42,7 +42,7 @@
                 <f7-list-item :key="item.account.id" v-for="item in debtOrder">
                     <template #title>
                         <div>{{ item.account.name }}</div>
-                        <small class="payoff-info">{{ getAmountText(item.owed) }} · {{ tt(item.unpaid.length ? 'follows its due dates' : 'no due date') }}</small>
+                        <small class="payoff-info">{{ getDebtAmountText(item.owed) }} · {{ tt(item.unpaid.length ? 'follows its due dates' : 'no due date') }}</small>
                     </template>
                     <template #after>
                         <span class="payoff-finish">{{ payoff.finishMonths[item.account.id] ? tt('format.misc.paidOffIn', { month: getDisplayMonth(payoff.finishMonths[item.account.id]!) }) : '-' }}</span>
@@ -55,19 +55,19 @@
                 <f7-list-item accordion-item link="#" :key="month.month" v-for="month in payoff.months">
                     <template #title>
                         <div>{{ getDisplayMonth(month.month) }}</div>
-                        <small class="payoff-info">{{ tt('format.misc.debtRemaining', { amount: getAmountText(month.remaining) }) }}</small>
+                        <small class="payoff-info">{{ tt('format.misc.debtRemaining', { amount: getDebtAmountText(month.remaining) }) }}</small>
                     </template>
                     <template #after>
-                        <b :class="{ 'text-color-orange': month.shortage > 0 }">{{ getAmountText(month.payments.reduce((sum, item) => sum + item.amount, 0)) }}</b>
+                        <b :class="{ 'text-color-orange': month.shortage > 0 }">{{ getDebtAmountText(month.payments.reduce((sum, item) => sum + item.amount, 0)) }}</b>
                     </template>
                     <f7-accordion-content>
                         <f7-block class="payoff-month">
                             <div class="preview-footer-row" :key="item.id" v-for="item in month.payments">
                                 <span>{{ accountNames[item.id] }}</span>
-                                <span>{{ getAmountText(item.amount) }}</span>
+                                <span>{{ getDebtAmountText(item.amount) }}</span>
                             </div>
                             <div v-if="!month.payments.length">{{ tt('Nothing is due this month') }}</div>
-                            <div class="text-color-orange" v-if="month.shortage > 0">{{ tt('format.misc.shortOf', { amount: getAmountText(month.shortage) }) }}</div>
+                            <div class="text-color-orange" v-if="month.shortage > 0">{{ tt('format.misc.shortOf', { amount: getDebtAmountText(month.shortage) }) }}</div>
                         </f7-block>
                     </f7-accordion-content>
                 </f7-list-item>
@@ -83,6 +83,7 @@ import { ref, computed, watch } from 'vue';
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents } from '@/lib/ui/mobile.ts';
 import { type ScheduledDebt, useInstallmentBase } from '@/views/base/debts/InstallmentBase.ts';
+import { usePeriodSummaryBase } from '@/views/base/PeriodSummaryBase.ts';
 
 import { useUserStore } from '@/stores/user.ts';
 import { useAccountsStore } from '@/stores/account.ts';
@@ -91,14 +92,15 @@ import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 import { TRANSACTION_MAX_AMOUNT } from '@/consts/transaction.ts';
 
 import { parseBigDecimal } from '@/lib/numeral.ts';
-import { type Payoff, type PayoffMonth, calculatePayoff } from '@/lib/installment.ts';
+import { type Payoff, type PayoffMonth, calculatePayoff, getHighestMonthlyInstallments } from '@/lib/installment.ts';
 import { getPayoffMonthlyAmount, setPayoffMonthlyAmount } from '@/lib/payoff_setting.ts';
 
 const STEPS: number[] = [-500000, -100000, 100000, 500000, 1000000].map(amount => amount * AMOUNT_FACTOR);
 
 const { tt, formatAmountToLocalizedNumeralsWithCurrency } = useI18n();
 const { showToast } = useI18nUIComponents();
-const { today, debts, updateToday, getDisplayMonth } = useInstallmentBase();
+const { debts, updateToday, getDisplayAmount, getDisplayMonth } = useInstallmentBase();
+const { getPeriod } = usePeriodSummaryBase();
 
 const userStore = useUserStore();
 const accountsStore = useAccountsStore();
@@ -110,15 +112,20 @@ const showAmountSheet = ref<boolean>(false);
 const defaultCurrency = computed<string>(() => userStore.currentUserDefaultCurrency);
 const includedDebts = computed<ScheduledDebt[]>(() => debts.value.filter(item => item.owed > 0 && item.account.currency === defaultCurrency.value));
 const accountNames = computed<Record<string, string>>(() => Object.fromEntries(debts.value.map(item => [item.account.id, item.account.name])));
-const payoff = computed<Payoff>(() => calculatePayoff(includedDebts.value.map(item => ({ id: item.account.id, owed: item.owed, installments: item.unpaid })), monthlyAmount.value, today.value.substring(0, 7)));
+// The salary of the end of a month pays for the next month, so the plan starts with the month in which the current period ends
+const payoff = computed<Payoff>(() => calculatePayoff(includedDebts.value.map(item => ({ id: item.account.id, owed: item.owed, installments: item.unpaid })), monthlyAmount.value, getPeriod(0).endDate.substring(0, 7)));
 const lastMonth = computed<PayoffMonth | undefined>(() => payoff.value.months[payoff.value.months.length - 1]);
 const shortageMonths = computed<PayoffMonth[]>(() => payoff.value.months.filter(item => item.shortage > 0).slice(0, 3));
-const highestDue = computed<number>(() => payoff.value.months.reduce((max, item) => Math.max(max, item.due), 0));
+const highestDue = computed<number>(() => getHighestMonthlyInstallments(includedDebts.value.flatMap(item => item.unpaid)));
 const debtOrder = computed<ScheduledDebt[]>(() => [...includedDebts.value].sort((a, b) =>
     (payoff.value.finishMonths[a.account.id] ?? '9').localeCompare(payoff.value.finishMonths[b.account.id] ?? '9') || a.owed - b.owed));
 
 function getAmountText(amount: number): string {
     return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(amount), defaultCurrency.value);
+}
+
+function getDebtAmountText(amount: number): string {
+    return getDisplayAmount(amount, defaultCurrency.value);
 }
 
 function load(): void {
@@ -127,14 +134,8 @@ function load(): void {
 
         // Enough for the installments of the most expensive month is a useful start
         if (!monthlyAmount.value) {
-            const months: Record<string, number> = {};
-
-            for (const item of includedDebts.value.flatMap(debt => debt.unpaid)) {
-                months[item.date.substring(0, 7)] = (months[item.date.substring(0, 7)] ?? 0) + item.amount;
-            }
-
             const unit = 500000 * AMOUNT_FACTOR;
-            monthlyAmount.value = Math.max(unit * 2, Math.ceil(Math.max(0, ...Object.values(months)) / unit) * unit);
+            monthlyAmount.value = Math.max(unit * 2, Math.ceil(highestDue.value / unit) * unit);
         }
     }).catch(error => {
         if (!error.processed) {
