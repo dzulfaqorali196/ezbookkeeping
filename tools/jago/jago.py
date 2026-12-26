@@ -21,8 +21,10 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
-from email.utils import parseaddr, parsedate_to_datetime
+from email.utils import formataddr, parseaddr, parsedate_to_datetime
 from html.parser import HTMLParser
+
+import surat
 
 WIB = timezone(timedelta(hours=7))
 FOLDER = os.path.dirname(os.path.abspath(__file__))
@@ -363,18 +365,17 @@ def unpaid_installments(comment, owed):
 
 
 def reminders(accounts, today):
-    """Cicilan yang perlu diingatkan hari ini: 3 hari sebelumnya, besok, hari ini, dan tiap 3 hari setelah lewat."""
-    lines = []
+    """Cicilan yang perlu diingatkan hari ini (3 hari sebelumnya, besok, hari ini, tiap 3 hari setelah lewat), dan dua yang berikutnya."""
+    items = []
     for group in accounts:
         for account in group.get('subAccounts') or [group]:
             if group['category'] != DEBT_ACCOUNT or group.get('hidden') or account.get('hidden'):
                 continue
             for day, amount in unpaid_installments(account.get('comment', ''), -int(account['balance']) // 100):
-                left = (day - today).days
-                if left in (3, 1, 0) or left < 0 and left % 3 == 0:
-                    when = {3: '3 hari lagi', 1: 'besok', 0: 'hari ini'}.get(left, f'sudah lewat {-left} hari')
-                    lines.append((left, f"{account['name']} Rp{amount:,}".replace(',', '.') + f', jatuh tempo {when} ({day:%d/%m/%Y})'))
-    return [line for _, line in sorted(lines)]
+                items.append(((day - today).days, account['name'], amount, day))
+    items.sort()
+    due = [item for item in items if item[0] in (3, 1, 0) or item[0] < 0 and item[0] % 3 == 0]
+    return due, [item for item in items if item[0] > 0 and item not in due][:2]
 
 
 def remind(config, state, difi, now, send):
@@ -382,20 +383,22 @@ def remind(config, state, difi, now, send):
     today = now.date().isoformat()
     if not config.get('remind_to') or now.hour < 7 or state.get('reminded') == today:
         return None
-    lines = reminders(difi.call('accounts/list.json'), now.date())
-    if lines:
-        send(config, 'DIFI: ' + (lines[0] if len(lines) == 1 else f'{len(lines)} cicilan perlu dibayar'),
-             'Cicilan yang perlu dibayar:\n\n' + '\n'.join('- ' + line for line in lines) + '\n\nSetelah membayar, catat di DIFI lewat Hutang > Bayar supaya pengingatnya berhenti.\n')
+    due, upcoming = reminders(difi.call('accounts/list.json'), now.date())
+    if due:
+        url = config.get('app_url') or ''
+        url = f"{url.rstrip('/')}/mobile#!/debt" if url.startswith('https://') else ''
+        send(config, surat.subject(due), surat.plain(due, upcoming, url), surat.html(due, upcoming, url))
     state['reminded'] = today
-    return f'Pengingat cicilan dikirim: {len(lines)}' if lines else None
+    return f'Pengingat cicilan dikirim: {len(due)}' if due else None
 
 
-def send_mail(config, subject, text):
+def send_mail(config, subject, text, html):
     with open(os.path.join(FOLDER, 'gmail.key')) as file:
         password = file.read().strip()
     message = EmailMessage()
-    message['Subject'], message['From'], message['To'] = subject, config['mailbox'], config['remind_to']
+    message['Subject'], message['From'], message['To'] = subject, formataddr(('DIFI', config['mailbox'])), config['remind_to']
     message.set_content(text)
+    message.add_alternative(html, subtype='html')
     with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=30) as server:
         server.login(config['mailbox'], password)
         server.send_message(message)

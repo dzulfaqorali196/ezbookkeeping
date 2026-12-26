@@ -4,6 +4,7 @@ import unittest
 from datetime import date, datetime
 
 import jago
+import surat
 
 AUTH = 'mx.google.com; dkim=pass header.i=@jago.com header.s=mail; spf=pass smtp.mailfrom=bounce@mail04.jago.com'
 
@@ -253,11 +254,26 @@ class ReminderTest(unittest.TestCase):
         self.assertEqual(jago.unpaid_installments('cicilan=5 x2 mulai 2027-01-00; cicilan=5 x2 mulai 2027-02-31; cicilan=5 x2 mulai 2027-13-01', 500), [])
 
     def test_days_of_reminders(self):
-        days = [day for day in range(1, 32) if jago.reminders(self.accounts(1000), date(2027, 3, day))]
+        days = [day for day in range(1, 32) if jago.reminders(self.accounts(1000), date(2027, 3, day))[0]]
         self.assertEqual(days, [28, 30, 31])
-        self.assertEqual([day for day in range(1, 13) if jago.reminders(self.accounts(1000), date(2027, 4, day))], [3, 6, 9, 12])
-        self.assertEqual(jago.reminders(self.accounts(), date(2027, 1, 31)), ['Aplikasi Rp1.000, jatuh tempo hari ini (31/01/2027)', 'Aplikasi Rp5.000, jatuh tempo besok (01/02/2027)'])
-        self.assertEqual(jago.reminders(self.accounts(hidden=True), date(2027, 1, 31)), [])
+        self.assertEqual([day for day in range(1, 13) if jago.reminders(self.accounts(1000), date(2027, 4, day))[0]], [3, 6, 9, 12])
+        self.assertEqual(jago.reminders(self.accounts(), date(2027, 1, 31)), (
+            [(0, 'Aplikasi', 1000, date(2027, 1, 31)), (1, 'Aplikasi', 5000, date(2027, 2, 1))], [(28, 'Aplikasi', 1000, date(2027, 2, 28)), (59, 'Aplikasi', 1000, date(2027, 3, 31))]))
+        self.assertEqual(jago.reminders(self.accounts(hidden=True), date(2027, 1, 31)), ([], []))
+
+    def test_content_of_the_email(self):
+        due, later = [(-6, '<b>Budi</b> & co', 1250000, date(2027, 1, 9))], [(18, 'Lain', 5000, date(2027, 2, 2))]
+        self.assertEqual(surat.subject(due), '<b>Budi</b> & co Rp1.250.000 sudah telat 6 hari')
+        self.assertEqual(surat.subject([(1, 'A', 1000, date(2027, 1, 9))]), 'A Rp1.000 jatuh tempo besok')
+        self.assertEqual(surat.subject(due + later), '2 cicilan perlu dibayar, total Rp1.255.000 (1 sudah telat)')
+        page = surat.html(due, later, 'https://contoh.id/mobile#!/debt')
+        for text in ('&lt;b&gt;Budi&lt;/b&gt; &amp; co', 'Rp1.250.000', 'Telat 6 hari', '9 Januari 2027', '2 Februari 2027', 'href="https://contoh.id/mobile#!/debt"'):
+            self.assertIn(text, page)
+        self.assertNotIn('<b>Budi', page)
+        self.assertNotIn('Total', page)
+        self.assertNotIn('href', surat.html(due, [], ''))
+        self.assertIn('Total', surat.html(due + later, [], ''))
+        self.assertIn('- <b>Budi</b> & co Rp1.250.000, telat 6 hari (9 Januari 2027)', surat.plain(due, later, ''))
 
     def test_one_email_each_day_and_again_after_a_failure(self):
         difi, sent, state = FakeDifi(), [], {}
@@ -269,10 +285,11 @@ class ReminderTest(unittest.TestCase):
         def broken(*_):
             raise OSError('putus')
         self.assertRaises(OSError, run, 8, broken)
-        self.assertIn('2', run(8, lambda config, subject, text: sent.append((subject, text))))
+        self.assertIn('2', run(8, lambda config, *content: sent.append(content), app_url='https://contoh.id/'))
         self.assertIsNone(run(9, None))
-        self.assertEqual(sent[0][0], 'DIFI: 2 cicilan perlu dibayar')
-        self.assertIn('- Aplikasi Rp5.000, jatuh tempo besok', sent[0][1])
+        self.assertEqual(sent[0][0], '2 cicilan perlu dibayar, total Rp6.000')
+        self.assertIn('- Aplikasi Rp5.000, besok', sent[0][1])
+        self.assertIn('https://contoh.id/mobile#!/debt', sent[0][2])
 
 
 if __name__ == '__main__':
