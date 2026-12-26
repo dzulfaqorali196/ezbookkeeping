@@ -122,6 +122,8 @@ class Rejected(RuntimeError):
 
 class Difi:
     retry_wait = 1
+    ai_failed = False
+    default_account = 'Main Pocket'
 
     def __init__(self, base, token):
         self.base, self.token = base.rstrip('/'), token
@@ -141,7 +143,7 @@ class Difi:
         return data['result']
 
     def load(self, default_account):
-        self.accounts, self.pockets = {}, {}
+        self.accounts, self.pockets, self.default_account = {}, {}, default_account
         for account in self.call('accounts/list.json'):
             items = {item['name']: item['id'] for item in account.get('subAccounts') or [account]}
             self.accounts.update(items)
@@ -190,7 +192,9 @@ class Difi:
 
     def guess_pocket(self, name):
         """Mencari rekening Jago yang artinya sama, misalnya "My Emergency Fund" dan "Dana darurat"."""
-        result = self.ask_ai(f'pindah uang 1000 ke pocket "{name}"')
+        result = self.ask_ai(f'transfer 1000 dari {self.default_account} ke "{name}". Nama itu mungkin bahasa Inggris atau sebutan lain '
+                             'dari salah satu nama rekening di daftar, pilih yang artinya sama')
+        self.ai_failed = not result
         return next((id for id in self.pockets.values() if id == result.get('destinationAccountId')), None)
 
 
@@ -243,7 +247,8 @@ def process(item, difi, state, config, dry):
         if account == destination:
             return f"PERLU DICATAT SENDIRI: {label} pindah dari {item['source']} ke {item['target']}, di DIFI keduanya rekening yang sama"
         type_, check = TRANSFER, guess_source or guess_target
-        learn = {'nama ' + item['source']: 'sourceAccountId', 'nama ' + item['target']: 'destinationAccountId'}
+        # Hasil darurat saat AI mati tidak diingat, supaya email berikutnya ditanyakan lagi
+        learn = {} if check and difi.ai_failed else {'nama ' + item['source']: 'sourceAccountId', 'nama ' + item['target']: 'destinationAccountId'}
         category, comment = difi.categories[3, config['move_category']], f"{item['source']} ke {item['target']}"
     else:
         check = kind in ('card', 'gopay')

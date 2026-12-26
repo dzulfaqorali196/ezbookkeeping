@@ -48,7 +48,9 @@ class FakeDifi(jago.Difi):
             return {'id': 'tag-' + body['name']}
         if path.startswith('transactions/list.json'):
             return {'items': [item for item in reversed(self.items) if item['type'] == 3]}
-        if path.startswith('llm/') and 'pocket' in body['text']:
+        if path.startswith('llm/') and body['text'].startswith('transfer'):
+            if self.ai is None:
+                raise RuntimeError('mati')
             return {'type': 4, 'destinationAccountId': self.pocket_guess}
         if path.startswith('llm/'):
             if self.ai is None:
@@ -186,6 +188,12 @@ class ProcessTest(unittest.TestCase):
         self.difi.items[0]['destinationAccountId'] = 'a3'
         self.move('My Savings', '10.000')
         self.assertEqual(self.difi.items[1]['destinationAccountId'], 'a3')
+
+    def test_guess_is_not_remembered_when_ai_is_down(self):
+        self.difi.ai = None
+        self.assertIn('Pocket lain (perlu dicek)', self.move('My Savings'))
+        self.difi.ai = 'c1'
+        self.assertIn('Tabungan (perlu dicek)', self.move('My Savings', '10.000'))
 
     def test_unrecognized_pocket_uses_the_other_pocket(self):
         for guess in (None, '0', 'b1'):
