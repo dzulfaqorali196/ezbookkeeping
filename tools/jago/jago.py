@@ -1,0 +1,358 @@
+"""Mencatat transaksi dari email pemberitahuan Bank Jago ke DIFI (ezBookkeeping).
+
+Jumlah, waktu, dan nama toko dibaca langsung dari email. AI hanya dipakai untuk memilih kategori.
+Pemakaian: python jago.py [--coba | --terus]
+  --coba   hanya menampilkan rencana tanpa mencatat apa pun
+  --terus  memeriksa email setiap 5 menit
+"""
+import email
+import email.policy
+import imaplib
+import json
+import os
+import re
+import socket
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from email.utils import parseaddr, parsedate_to_datetime
+from html.parser import HTMLParser
+
+WIB = timezone(timedelta(hours=7))
+FOLDER = os.path.dirname(os.path.abspath(__file__))
+SENDER = 'noreply@jago.com'
+TAG_AUTO = 'Otomatis'
+TAG_CHECK = 'Perlu dicek'
+INCOME, EXPENSE, TRANSFER = 2, 3, 4
+MONTHS = {name: i + 1 for i, name in enumerate(
+    'January February March April May June July August September October November December'.split())}
+
+
+# ---------------------------------------------------------------- membaca email
+
+class _Text(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts, self.skip = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        self.skip += tag in ('style', 'script', 'title')
+        self.parts.append(' ')
+
+    def handle_endtag(self, tag):
+        self.skip -= tag in ('style', 'script', 'title')
+        self.parts.append(' ')
+
+    def handle_data(self, data):
+        if self.skip <= 0:
+            self.parts.append(data)
+
+
+def get_text(message):
+    body = message.get_body(preferencelist=('html', 'plain'))
+    text = body.get_content() if body else ''
+    if body and body.get_content_type() == 'text/html':
+        parser = _Text()
+        parser.feed(text)
+        text = ''.join(parser.parts)
+    return re.sub(r'[\s|\u200c\u00a0]+', ' ', text).strip()
+
+
+def is_from_jago(message):
+    """Alamat pengirim mudah dipalsukan, jadi tanda tangan DKIM yang sudah diperiksa Gmail juga harus cocok."""
+    if parseaddr(str(message.get('From', '')))[1].lower() != SENDER:
+        return False
+    results = message.get_all('Authentication-Results') or []
+    # Hanya header paling atas yang dibuat Gmail sendiri, yang di bawahnya bisa ditulis pengirim
+    first = re.sub(r'\s+', ' ', str(results[0])) if results else ''
+    return first.startswith('mx.google.com;') and bool(re.search(r'dkim=pass[^;]*header\.i=@(?:[\w-]+\.)*jago\.com\b', first))
+
+
+def _amount(text):
+    return int(text.replace('.', ''))
+
+
+def _date(text):
+    m = re.fullmatch(r'(\d{1,2}) (\w+) (\d{4}),? (\d{2}):(\d{2})', text)
+    return datetime(int(m[3]), MONTHS[m[2]], int(m[1]), int(m[4]), int(m[5]), tzinfo=WIB)
+
+
+def parse(message):
+    """Mengembalikan isi transaksi, None untuk email yang bukan transaksi, atau kind='unknown' kalau formatnya berubah."""
+    subject, text = str(message.get('Subject', '')), get_text(message)
+    sent = parsedate_to_datetime(str(message['Date'])).astimezone(WIB)
+    amount = r'Rp ?([\d.]*\d)'
+    unknown = {'kind': 'unknown', 'time': sent, 'subject': subject}
+
+    if 'made a payment' in subject:
+        m = re.search(rf'From (\d+) To (.+?)(?: (\d{{10,}}))? Amount {amount} Transaction Date (\d{{1,2}} \w+ \d{{4}},? \d{{2}}:\d{{2}}) WIB', text)
+        if not m or not re.search(r'Transaction Status Successful', text):
+            return unknown
+        return {'kind': 'payment', 'pocket': m[1], 'merchant': m[2].strip(), 'amount': _amount(m[4]), 'time': _date(m[5])}
+
+    patterns = (
+        ('debit card', 'card', rf'made a transaction of {amount} using your Jago debit card', ('amount',)),
+        ('has been reversed', 'reversal', rf'outgoing transfer of {amount} to (.+?) has been reversed', ('amount', 'merchant')),
+        ('moved between your Pockets', 'move', rf'{amount} has been moved from your (.+?) Pocket to your (.+?) Pocket\.', ('amount', 'source', 'target')),
+        ('insufficient funds fee', 'fee', rf'charged a fee of (?:Rp )?{amount} because .+? transactions at (.+?) ?\. You can', ('amount', 'merchant')),
+        ('money from GoPay', 'gopay', rf'has received {amount} from a GoPay account', ('amount',)),
+    )
+    for key, kind, pattern, names in patterns:
+        if key in subject and (kind != 'card' or 'made a transaction' in subject):
+            m = re.search(pattern, text)
+            if not m:
+                return unknown
+            values = dict(zip(names, m.groups()))
+            values['amount'] = _amount(values['amount'])
+            return {'kind': kind, 'time': sent, **values}
+
+    if 'received some money' in subject:
+        return {'kind': 'incoming', 'time': sent}
+    return None
+
+
+# ---------------------------------------------------------------- DIFI
+
+class Rejected(RuntimeError):
+    """DIFI menolak permintaannya, jadi mencoba lagi tidak akan membantu."""
+
+
+class Difi:
+    def __init__(self, base, token):
+        self.base, self.token = base.rstrip('/'), token
+
+    def call(self, path, body=None, timeout=60):
+        request = urllib.request.Request(f'{self.base}/api/v1/{path}', json.dumps(body).encode() if body is not None else None, {
+            'Authorization': f'Bearer {self.token}', 'Content-Type': 'application/json',
+            'X-Timezone-Offset': '420', 'X-Timezone-Name': 'Asia/Jakarta'})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                data = json.load(response)
+        except urllib.error.HTTPError as error:
+            kind = Rejected if error.code == 400 else RuntimeError
+            raise kind(f'{path}: {error.code} {error.read().decode(errors="replace")[:200]}') from None
+        if not data.get('success'):
+            raise RuntimeError(f'{path}: {data}')
+        return data['result']
+
+    def load(self):
+        self.accounts = {}
+        for account in self.call('accounts/list.json'):
+            for item in account.get('subAccounts') or [account]:
+                self.accounts[item['name']] = item['id']
+        self.categories = {}
+        for items in self.call('transaction/categories/list.json').values():
+            for category in items:
+                for sub in category.get('subCategories') or []:
+                    if not sub.get('hidden'):
+                        self.categories[sub['type'], sub['name']] = sub['id']
+        self.tags = {tag['name']: tag['id'] for tag in self.call('transaction/tags/list.json')}
+
+    def tag_ids(self, check):
+        names = [TAG_AUTO] + ([TAG_CHECK] if check else [])
+        for name in names:
+            if name not in self.tags:
+                self.tags[name] = self.call('transaction/tags/add.json', {'groupId': '0', 'name': name})['id']
+        return [self.tags[name] for name in names]
+
+    def between(self, start, end):
+        query = urllib.parse.urlencode({'start_time': int(start.timestamp()), 'end_time': int(end.timestamp())})
+        return self.call(f'transactions/list/all.json?{query}') or []
+
+    def expense_category(self, merchant, amount):
+        """Kategori terakhir yang dipakai untuk toko ini, supaya koreksi pengguna diingat. Kalau belum ada, tanya AI."""
+        query = urllib.parse.urlencode({'type': EXPENSE, 'keyword': merchant, 'count': 5, 'page': 1, 'max_time': 0, 'min_time': 0})
+        valid = {id for (kind, _), id in self.categories.items() if kind == 2}
+        for item in self.call(f'transactions/list.json?{query}').get('items') or []:
+            if merchant.lower() in item.get('comment', '').lower() and item.get('categoryId') in valid:
+                return item['categoryId'], False
+        try:
+            result = self.call('llm/transactions/recognize_text.json', {'text': f'bayar di {merchant} {amount}'})
+            if result.get('type') == EXPENSE and result.get('categoryId') in valid:
+                return result['categoryId'], False
+        except (RuntimeError, OSError):
+            pass
+        return self.categories.get((2, 'Lain-lain')) or min(valid), True
+
+
+# ---------------------------------------------------------------- mencatat
+
+def process(item, difi, state, config, dry):
+    """Mencatat satu transaksi dan mengembalikan keterangannya."""
+    kind, amount, when = item['kind'], item.get('amount', 0), item['time']
+    label = f"{when:%d/%m %H:%M} Rp{amount:,}".replace(',', '.')
+
+    if kind == 'unknown':
+        return f"PERLU DILIHAT: format email berubah, \"{item['subject']}\""
+    if kind == 'incoming':
+        return f'PERLU DICATAT SENDIRI: ada uang masuk {when:%d/%m %H:%M}, email Jago tidak menyebut jumlahnya'
+
+    if kind == 'reversal':
+        limit = (when - timedelta(days=14)).timestamp()
+        for record in reversed(state['records']):
+            if record['kind'] in ('card', 'payment') and record['amount'] == amount and limit <= record['time'] <= when.timestamp() + 60:
+                if not dry:
+                    current = {t['id']: t for t in difi.between(datetime.fromtimestamp(record['time'], WIB) - timedelta(hours=1), datetime.fromtimestamp(record['time'], WIB) + timedelta(hours=1))}
+                    # Catatan yang sudah dihapus atau diubah jumlahnya oleh pengguna tidak disentuh
+                    if current.get(record['id'], {}).get('sourceAmount') == amount * 100:
+                        difi.call('transactions/delete.json', {'id': record['id']})
+                    state['records'].remove(record)
+                return f'{label} dibatalkan, catatan otomatisnya dihapus'
+        return f'{label} dibatalkan, tidak ada catatan otomatis yang cocok'
+
+    check, destination = False, None
+    if kind == 'move':
+        names = [config['pocket_names'].get(item[key], item[key]) for key in ('source', 'target')]
+        missing = [name for name in names if name not in difi.accounts]
+        if missing:
+            return f"PERLU DILIHAT: {label} pindah ke atau dari pocket yang belum ada di DIFI: {', '.join(missing)}"
+        type_, account, destination = TRANSFER, difi.accounts[names[0]], difi.accounts[names[1]]
+        category, comment = difi.categories[3, config['move_category']], ''
+    else:
+        name = config['pockets'].get(item.get('pocket'), config['default_account'])
+        check = kind in ('card', 'gopay') or (kind == 'payment' and item['pocket'] not in config['pockets'])
+        account = difi.accounts[name]
+        if kind == 'gopay':
+            type_, category, comment = INCOME, difi.categories[1, config['income_category']], 'Dari GoPay'
+        else:
+            type_ = EXPENSE
+            comment = {'card': 'Kartu debit Jago', 'fee': f"Biaya saldo kurang, {item.get('merchant')}"}.get(kind) or item['merchant']
+            category = None
+
+    # Sudah dicatat sendiri oleh pengguna, atau sudah dicatat dari email yang sama tetapi berkas catatan hilang
+    claimed = {record['id'] for record in state['records']} | set(state['claimed'])
+    auto_tag = difi.tags.get(TAG_AUTO)
+    for other in difi.between(when - timedelta(hours=3), when + timedelta(hours=3)):
+        if other['type'] != type_ or other['sourceAmount'] != amount * 100 or other['id'] in claimed:
+            continue
+        if auto_tag in (other.get('tagIds') or []) and other['time'] != int(when.timestamp()):
+            continue
+        if not dry:
+            state['claimed'].append(other['id'])
+        return f'{label} {comment} dilewati, sudah ada di DIFI'
+
+    if type_ == EXPENSE:
+        if kind == 'card':
+            category = difi.categories.get((2, 'Lain-lain'))
+        elif kind == 'fee':
+            category = difi.categories.get((2, 'Lain-lain'))
+        else:
+            category, unsure = difi.expense_category(item['merchant'], amount)
+            check = check or unsure
+    category_name = next(name for (_, name), id in difi.categories.items() if id == category)
+
+    if not dry:
+        created = difi.call('transactions/add.json', {
+            'type': type_, 'categoryId': category, 'time': int(when.timestamp()), 'utcOffset': 420,
+            'sourceAccountId': account, 'destinationAccountId': destination or '0',
+            'sourceAmount': amount * 100, 'destinationAmount': amount * 100 if destination else 0,
+            'hideAmount': False, 'tagIds': difi.tag_ids(check), 'pictureIds': [], 'comment': comment[:255]})
+        state['records'].append({'id': created['id'], 'kind': kind, 'amount': amount, 'time': int(when.timestamp())})
+    return f"{label} {comment or 'pindah pocket'} -> {category_name}{' (perlu dicek)' if check else ''}"
+
+
+def fetch(config, state):
+    with open(os.path.join(FOLDER, 'gmail.key')) as file:
+        password = file.read().strip()
+    start = datetime.fromisoformat(config['start'])
+    mailbox = imaplib.IMAP4_SSL('imap.gmail.com', 993, timeout=30)
+    try:
+        mailbox.login(config['mailbox'], password)
+        mailbox.select('INBOX', readonly=True)
+        since = max(start, datetime.now(WIB) - timedelta(days=30)) - timedelta(days=1)
+        _, data = mailbox.uid('SEARCH', None, 'FROM', f'"{SENDER}"', 'SINCE', f"{since.day}-{list(MONTHS)[since.month - 1][:3]}-{since.year}")
+        messages = []
+        for uid in data[0].split():
+            _, parts = mailbox.uid('FETCH', uid, '(BODY.PEEK[])')
+            message = email.message_from_bytes(parts[0][1], policy=email.policy.default)
+            key = str(message.get('Message-ID') or uid.decode())
+            if key not in state['done'] and parsedate_to_datetime(str(message['Date'])) >= start:
+                messages.append((parsedate_to_datetime(str(message['Date'])), key, message))
+        return sorted(messages, key=lambda entry: entry[0])
+    finally:
+        try:
+            mailbox.logout()
+        except Exception:
+            pass
+
+
+def save(state):
+    limit = datetime.now(WIB).timestamp() - 60 * 86400
+    state['done'], state['claimed'] = state['done'][-3000:], state['claimed'][-3000:]
+    state['records'] = [record for record in state['records'] if record['time'] > limit]
+    path = os.path.join(FOLDER, 'state.json')
+    with open(path + '.tmp', 'w') as file:
+        json.dump(state, file)
+    os.replace(path + '.tmp', path)
+
+
+def log(text):
+    line = f'{datetime.now(WIB):%Y-%m-%d %H:%M:%S} {text}'
+    print(line)
+    with open(os.path.join(FOLDER, 'catatan.txt'), 'a', encoding='utf8') as file:
+        file.write(line + '\n')
+
+
+def main():
+    sys.stdout.reconfigure(encoding='utf8')
+    dry = '--coba' in sys.argv
+    with open(os.path.join(FOLDER, 'config.json'), encoding='utf8') as file:
+        config = json.load(file)
+    try:
+        with open(os.path.join(FOLDER, 'state.json')) as file:
+            state = json.load(file)
+    except FileNotFoundError:
+        state = {'done': [], 'claimed': [], 'records': []}
+
+    messages = fetch(config, state)
+    if not messages:
+        return
+    with open(os.path.join(FOLDER, 'difi.key')) as file:
+        difi = Difi(config['difi'], file.read().strip())
+    difi.load()
+
+    for _, key, message in messages:
+        if not is_from_jago(message):
+            result = f"DITOLAK: pengirim tidak terbukti dari Jago, \"{message.get('Subject')}\""
+        else:
+            item = parse(message)
+            try:
+                result = process(item, difi, state, config, dry) if item else None
+            except Rejected as error:
+                result = f"PERLU DICATAT SENDIRI: \"{message.get('Subject')}\" ditolak DIFI, {error}"
+        if result:
+            log(('[coba] ' if dry else '') + result)
+        if not dry:
+            # Disimpan setelah tiap email, supaya gangguan di tengah jalan tidak membuat catatan dobel
+            state['done'].append(key)
+            save(state)
+
+
+def run_once(last_error=''):
+    """Mengembalikan pesan galat. Galat yang sama tidak ditulis berulang-ulang."""
+    try:
+        main()
+        return ''
+    except Exception as error:
+        text = f'GAGAL, dicoba lagi nanti: {type(error).__name__} {error}'
+        if text != last_error:
+            log(text)
+        return text
+
+
+if __name__ == '__main__':
+    if '--terus' not in sys.argv:
+        sys.exit(1 if run_once() else 0)
+
+    lock = socket.socket()
+    try:
+        lock.bind(('127.0.0.1', 18077))  # mencegah dua pembaca berjalan bersamaan dan mencatat dobel
+    except OSError:
+        sys.exit('Pembaca email Jago sudah berjalan.')
+    last = ''
+    while True:
+        last = run_once(last)
+        time.sleep(300)

@@ -1,0 +1,172 @@
+import email
+import email.policy
+import unittest
+from datetime import datetime
+
+import jago
+
+AUTH = 'mx.google.com; dkim=pass header.i=@jago.com header.s=mail; spf=pass smtp.mailfrom=bounce@mail04.jago.com'
+
+
+def make(subject, body, sender='Jago <noreply@jago.com>', auth=AUTH, extra=''):
+    raw = f'{extra}Authentication-Results: {auth}\r\nFrom: {sender}\r\nSubject: {subject}\r\nDate: Sat, 26 Dec 2026 09:42:55 +0000\r\nMessage-ID: <{abs(hash(subject + body))}@x>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<html><head><style>p {{ color: red }}</style></head><body><p>Hello Budi,</p>{body}<p>Enjoy managing your money</p></body></html>'
+    return email.message_from_bytes(raw.encode(), policy=email.policy.default)
+
+
+def payment(merchant='TOKO CONTOH JAKARTA', amount='21.000', pocket='111122223333', status='Successful', number=' 9360091433466000000', at='26 December 2026, 16:42'):
+    rows = (('From', pocket), ('To', f'{merchant}<br>{number}'), ('Amount', f'Rp {amount}'), ('Transaction Date', f'{at} WIB'), ('Transaction Status', status), ('Tip Amount', 'Rp 0'))
+    return make(f'You have made a payment to {merchant}', '<table>' + ''.join(f'<tr><td>{a}</td>\r\n<td>{b}</td></tr>' for a, b in rows) + '</table>')
+
+
+def card(amount):
+    return make('You have made a transaction using your debit card', f'<p>You have recently made a transaction of Rp{amount} using your Jago debit card.</p>')
+
+
+def reversal(amount):
+    return make('Money has been reversed', f'<p>Your outgoing transfer of Rp{amount} to CONTOH SG has been reversed.</p>')
+
+
+class FakeDifi(jago.Difi):
+    def __init__(self):
+        self.accounts = {'Main Pocket': 'a1', 'Tabungan': 'a2'}
+        self.categories = {(2, 'Makan'): 'c1', (2, 'Lain-lain'): 'c2', (3, 'Pindah antar rekening'): 'c3', (1, 'Refund dan lainnya'): 'c4'}
+        self.tags, self.items, self.ai, self.next = {}, [], 'c1', 0
+
+    def call(self, path, body=None, timeout=60):
+        if path == 'transactions/add.json':
+            self.next += 1
+            self.items.append({**body, 'id': f't{self.next}'})
+            return self.items[-1]
+        if path == 'transactions/delete.json':
+            self.items = [item for item in self.items if item['id'] != body['id']]
+            return True
+        if path == 'transaction/tags/add.json':
+            return {'id': 'tag-' + body['name']}
+        if path.startswith('transactions/list.json'):
+            return {'items': [item for item in reversed(self.items) if item['type'] == 3]}
+        if path.startswith('llm/'):
+            if self.ai is None:
+                raise RuntimeError('mati')
+            return {'type': 3, 'categoryId': self.ai}
+        raise AssertionError(path)
+
+    def between(self, start, end):
+        return [item for item in self.items if start.timestamp() <= item['time'] <= end.timestamp()]
+
+
+CONFIG = {'pockets': {'111122223333': 'Main Pocket'}, 'pocket_names': {}, 'default_account': 'Main Pocket', 'move_category': 'Pindah antar rekening', 'income_category': 'Refund dan lainnya'}
+
+
+class ParseTest(unittest.TestCase):
+    def test_payment(self):
+        item = jago.parse(payment())
+        self.assertEqual(item, {'kind': 'payment', 'pocket': '111122223333', 'merchant': 'TOKO CONTOH JAKARTA', 'amount': 21000, 'time': datetime(2026, 12, 26, 16, 42, tzinfo=jago.WIB)})
+        self.assertEqual(jago.parse(payment(merchant='Toko 88 Jaya', number=''))['merchant'], 'Toko 88 Jaya')
+        self.assertEqual(jago.parse(payment(amount='1.250.500'))['amount'], 1250500)
+
+    def test_other_kinds(self):
+        self.assertEqual((jago.parse(card('20.388'))['kind'], jago.parse(card('20.388'))['amount']), ('card', 20388))
+        self.assertEqual(jago.parse(reversal('20.388'))['merchant'], 'CONTOH SG')
+        move = jago.parse(make('Money moved between your Pockets', '<p>Rp50.000 has been moved from your Main Pocket Pocket to your Tabungan Pocket.</p>'))
+        self.assertEqual((move['source'], move['target'], move['amount']), ('Main Pocket', 'Tabungan', 50000))
+        fee = jago.parse(make("You've been charged an insufficient funds fee.", '<p>You have been charged a fee of Rp Rp5.000 because the balance in the linked pocket is insufficient for Visa transactions at CONTOH.IO &#43;1917 NY . You can use the Auto-Budgeting feature</p>'))
+        self.assertEqual((fee['kind'], fee['amount'], fee['merchant']), ('fee', 5000, 'CONTOH.IO +1917 NY'))
+        self.assertEqual(jago.parse(make('Your Jago Pocket has received some money from GoPay', '<p>Your Jago Pocket has received Rp60.000 from a GoPay account.</p>'))['kind'], 'gopay')
+        self.assertEqual(jago.parse(make("You've received some money", '<p>From: 1 To: 2</p>'))['kind'], 'incoming')
+
+    def test_ignored_and_changed_formats(self):
+        for subject in ('Your debit card has been activated', "You've updated the details for one of your debit cards", 'You have changed your Jago account information'):
+            self.assertIsNone(jago.parse(make(subject, '<p>Rp1.000</p>')))
+        self.assertEqual(jago.parse(payment(status='Failed'))['kind'], 'unknown')
+        self.assertEqual(jago.parse(make('Money has been reversed', '<p>format baru</p>'))['kind'], 'unknown')
+
+    def test_sender_must_be_proven(self):
+        self.assertTrue(jago.is_from_jago(payment()))
+        self.assertFalse(jago.is_from_jago(make('x', '', sender='Jago <noreply@jago.com.contoh.id>')))
+        self.assertFalse(jago.is_from_jago(make('x', '', sender='"noreply@jago.com" <a@b.com>')))
+        self.assertFalse(jago.is_from_jago(make('x', '', auth='mx.google.com; dkim=fail header.i=@jago.com')))
+        self.assertFalse(jago.is_from_jago(make('x', '', auth='mx.google.com; dkim=pass header.i=@notjago.com')))
+        self.assertFalse(jago.is_from_jago(make('x', '', auth='palsu.com; dkim=pass header.i=@jago.com')))
+        self.assertFalse(jago.is_from_jago(make('x', '', extra='Authentication-Results: mx.google.com; dkim=pass header.i=@penipu.com\r\n')))
+
+
+class ProcessTest(unittest.TestCase):
+    def setUp(self):
+        self.difi, self.state = FakeDifi(), {'done': [], 'claimed': [], 'records': []}
+
+    def run_mail(self, message, dry=False):
+        return jago.process(jago.parse(message), self.difi, self.state, CONFIG, dry)
+
+    def test_payment_is_recorded_with_tag(self):
+        self.run_mail(payment())
+        item = self.difi.items[0]
+        self.assertEqual((item['type'], item['categoryId'], item['sourceAmount'], item['sourceAccountId'], item['comment'], item['tagIds']), (3, 'c1', 2100000, 'a1', 'TOKO CONTOH JAKARTA', ['tag-Otomatis']))
+
+    def test_corrected_category_is_remembered(self):
+        self.run_mail(payment())
+        self.difi.items[0]['categoryId'], self.difi.ai = 'c2', 'c1'
+        self.run_mail(payment(amount='5.000'))
+        self.assertEqual(self.difi.items[1]['categoryId'], 'c2')
+
+    def test_works_without_ai_but_asks_for_a_check(self):
+        self.difi.ai = None
+        self.run_mail(payment())
+        self.assertEqual((self.difi.items[0]['categoryId'], self.difi.items[0]['tagIds']), ('c2', ['tag-Otomatis', 'tag-Perlu dicek']))
+
+    def test_ai_cannot_choose_other_kinds_of_categories(self):
+        self.difi.ai = 'c4'
+        self.run_mail(payment())
+        self.assertEqual(self.difi.items[0]['categoryId'], 'c2')
+
+    def test_unknown_pocket_needs_a_check(self):
+        self.assertIn('perlu dicek', self.run_mail(payment(pocket='999')))
+
+    def test_manual_entry_is_not_duplicated(self):
+        when = int(datetime(2026, 12, 26, 17, 30, tzinfo=jago.WIB).timestamp())
+        self.difi.items.append({'id': 'manual', 'type': 3, 'sourceAmount': 2100000, 'time': when, 'categoryId': 'c1', 'comment': 'wafel'})
+        self.assertIn('sudah ada', self.run_mail(payment()))
+        # Pembelian kedua dengan jumlah yang sama tetap dicatat
+        self.run_mail(payment(at='26 December 2026, 17:00'))
+        self.assertEqual(len(self.difi.items), 2)
+
+    def test_two_purchases_with_the_same_amount(self):
+        self.run_mail(payment())
+        self.run_mail(payment(at='26 December 2026, 16:50'))
+        self.assertEqual(len(self.difi.items), 2)
+
+    def test_same_mail_is_not_duplicated_when_the_state_is_lost(self):
+        self.run_mail(payment())
+        self.state = {'done': [], 'claimed': [], 'records': []}
+        self.difi.tags = {'Otomatis': 'tag-Otomatis'}
+        self.run_mail(payment())
+        self.assertEqual(len(self.difi.items), 1)
+
+    def test_reversal_only_deletes_the_automatic_entry(self):
+        self.difi.items.append({'id': 'manual', 'type': 3, 'sourceAmount': 2038800, 'time': 1, 'categoryId': 'c1', 'comment': ''})
+        self.run_mail(card('20.388'))
+        self.assertEqual(len(self.difi.items), 2)
+        self.run_mail(reversal('20.388'))
+        self.assertEqual([item['id'] for item in self.difi.items], ['manual'])
+        self.assertIn('tidak ada catatan', self.run_mail(reversal('20.388')))
+        self.assertEqual(len(self.difi.items), 1)
+
+    def test_changed_entry_is_not_deleted(self):
+        self.run_mail(card('20.388'))
+        self.difi.items[0]['sourceAmount'] = 100
+        self.run_mail(reversal('20.388'))
+        self.assertEqual(len(self.difi.items), 1)
+
+    def test_move_between_pockets(self):
+        body = '<p>Rp50.000 has been moved from your Main Pocket Pocket to your {} Pocket.</p>'
+        self.run_mail(make('Money moved between your Pockets', body.format('Tabungan')))
+        self.assertEqual((self.difi.items[0]['type'], self.difi.items[0]['destinationAccountId'], self.difi.items[0]['destinationAmount']), (4, 'a2', 5000000))
+        self.assertIn('belum ada di DIFI: Asing', self.run_mail(make('Money moved between your Pockets', body.format('Asing'))))
+        self.assertEqual(len(self.difi.items), 1)
+
+    def test_dry_run_changes_nothing(self):
+        self.run_mail(payment(), dry=True)
+        self.assertEqual((self.difi.items, self.state['records'], self.state['claimed']), ([], [], []))
+
+
+if __name__ == '__main__':
+    unittest.main()
