@@ -7,11 +7,16 @@ export interface NewsItem {
     readonly url: string;
     readonly source: string;
     readonly time: number;
-    readonly why: string;
+    readonly headline: string;
+    readonly summary: string;
     readonly paid: boolean; // most articles of this source can only be read by subscribers
 }
 
-export type News = Record<NewsTopic, NewsItem[]>;
+// A summary of the news of one day. The day is empty when only headlines could be collected.
+export interface News extends Record<NewsTopic, NewsItem[]> {
+    readonly day: string;
+    readonly intro: string;
+}
 
 const NEWS_MAX_ITEMS: number = 8;
 
@@ -27,11 +32,11 @@ function parseNewsItems(items: unknown): NewsItem[] {
             continue;
         }
 
-        const { title, url, source, time, why, paid } = item as Record<string, unknown>;
+        const { title, url, source, time, headline, summary, paid } = item as Record<string, unknown>;
 
         // The titles and links come from other websites
         if (isString(title) && title.trim() && isString(url) && /^https:\/\/[^\s]+$/i.test(url) && result.length < NEWS_MAX_ITEMS) {
-            result.push({ title: title.trim(), url, source: isString(source) ? source : '', time: isNumber(time) ? time : 0, why: isString(why) ? why.trim() : '', paid: paid === true });
+            result.push({ title: title.trim(), url, source: isString(source) ? source : '', time: isNumber(time) ? time : 0, headline: isString(headline) ? headline.trim() : '', summary: isString(summary) ? summary.trim() : '', paid: paid === true });
         }
     }
 
@@ -44,8 +49,8 @@ export function parseNews(data: unknown): News | null {
         return null;
     }
 
-    const { finance, technology } = data as Record<string, unknown>;
-    return { finance: parseNewsItems(finance), technology: parseNewsItems(technology) };
+    const { day, intro, finance, technology } = data as Record<string, unknown>;
+    return { day: isString(day) && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '', intro: isString(intro) ? intro.trim() : '', finance: parseNewsItems(finance), technology: parseNewsItems(technology) };
 }
 
 export function getNewsAge(time: number, now: number): { unit: 'minutesAgo' | 'hoursAgo' | 'daysAgo', value: number } | null {
