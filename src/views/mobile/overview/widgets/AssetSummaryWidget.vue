@@ -19,12 +19,9 @@
                 <small class="account-overview-info" v-if="loading">
                     <span>Total assets | Total liabilities</span>
                 </small>
-                <small class="account-overview-info" v-else-if="!loading">
-                    <span>{{ tt('Total assets') }}</span>
-                    <span>{{ totalAssets }}</span>
-                    <span>|</span>
-                    <span>{{ tt('Total liabilities') }}</span>
-                    <span>{{ totalLiabilities }}</span>
+                <small class="account-overview-info account-overview-totals" v-else-if="!loading">
+                    <span>{{ tt('Total assets') }} {{ totalAssets }}</span>
+                    <span>{{ tt('Total liabilities') }} {{ totalLiabilities }}</span>
                 </small>
             </p>
         </f7-card-header>
@@ -99,3 +96,17 @@ const iconStyle = computed<Record<string, string>>(() => ({
     opacity: '1'
 }));
 </script>
+
+<style>
+.account-overview-info.account-overview-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    line-height: 1.3;
+
+    > span {
+        margin: 0;
+        white-space: nowrap;
+    }
+}
+</style>

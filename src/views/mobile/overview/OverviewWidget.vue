@@ -137,7 +137,7 @@ function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): vo
 
 <style>
 .overview-widget-list .item-after {
-    max-width: 50%;
+    max-width: 70%;
 }
 
 .overview-widget-primary-amount {

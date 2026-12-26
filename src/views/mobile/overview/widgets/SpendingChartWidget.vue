@@ -31,9 +31,9 @@
                 <template v-else>
                     <div class="spending-chart-empty" v-if="!categories.length">{{ tt('No expenses in this period') }}</div>
                     <div class="spending-chart-category" :key="category.id" v-for="category in categories">
-                        <div class="display-flex justify-content-space-between">
-                            <small class="text-truncate">{{ category.name }}</small>
-                            <small class="spending-chart-category-amount">{{ category.displayAmount }}</small>
+                        <div class="name-and-amount">
+                            <small>{{ category.name }}</small>
+                            <small>{{ category.displayAmount }}</small>
                         </div>
                         <div class="spending-chart-category-bar" :style="{ width: `${category.percent}%` }"></div>
                     </div>
@@ -119,11 +119,6 @@ const activeTab = ref<'days' | 'categories'>('days');
 
 .spending-chart-widget .spending-chart-category {
     margin-top: 10px;
-}
-
-.spending-chart-widget .spending-chart-category-amount {
-    flex: 0 0 auto;
-    margin-inline-start: 8px;
 }
 
 .spending-chart-widget .spending-chart-category-bar {

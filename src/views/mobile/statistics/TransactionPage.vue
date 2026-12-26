@@ -281,27 +281,31 @@
             </f7-list>
         </f7-popover>
 
-        <f7-toolbar tabbar bottom :class="{ 'compact-tabbar': true, 'toolbar-item-auto-size': true, 'disabled': loading }">
-            <f7-link :class="{ 'disabled': reloading || !canShiftDateRange }" :aria-label="tt('Previous Period')" @click="shiftDateRange(-1)">
-                <f7-icon class="icon-with-direction" f7="arrow_left_square"></f7-icon>
+        <f7-toolbar tabbar icons bottom class="labeled-toolbar" :class="{ 'disabled': loading }">
+            <f7-link class="link labeled-toolbar-icon-link" :class="{ 'disabled': reloading || !canShiftDateRange }" :aria-label="tt('Previous Period')" @click="shiftDateRange(-1)">
+                <f7-icon class="icon-with-direction" f7="chevron_left"></f7-icon>
             </f7-link>
-            <f7-link :class="{ 'tabbar-text-with-ellipsis': true, 'disabled': reloading || !canChangeDateRange }" popover-open=".date-popover-menu">
-                <span :class="{ 'tabbar-item-changed': isQueryDateRangeChanged }">{{ queryDateRangeName }}</span>
+            <f7-link class="link" :class="{ 'tabbar-item-changed': isQueryDateRangeChanged, 'disabled': reloading || !canChangeDateRange }" popover-open=".date-popover-menu">
+                <f7-icon f7="calendar" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ queryDateRangeName }}</span>
             </f7-link>
-            <f7-link :class="{ 'disabled': reloading || !canShiftDateRange }" :aria-label="tt('Next Period')" @click="shiftDateRange(1)">
-                <f7-icon class="icon-with-direction" f7="arrow_right_square"></f7-icon>
+            <f7-link class="link labeled-toolbar-icon-link" :class="{ 'disabled': reloading || !canShiftDateRange }" :aria-label="tt('Next Period')" @click="shiftDateRange(1)">
+                <f7-icon class="icon-with-direction" f7="chevron_right"></f7-icon>
             </f7-link>
-            <f7-link :class="{ 'tabbar-text-with-ellipsis': true, 'disabled': reloading }" popover-open=".date-aggregation-popover-menu"
+            <f7-link class="link" :class="{ 'tabbar-item-changed': trendDateAggregationType !== ChartDateAggregationType.Default.type, 'disabled': reloading }" popover-open=".date-aggregation-popover-menu"
                      v-if="analysisType === StatisticsAnalysisType.TrendAnalysis">
-                <span :class="{ 'tabbar-item-changed': trendDateAggregationType !== ChartDateAggregationType.Default.type }">{{ queryTrendDateAggregationTypeName }}</span>
+                <f7-icon f7="square_stack_3d_up" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ queryTrendDateAggregationTypeName }}</span>
             </f7-link>
-            <f7-link :class="{ 'tabbar-text-with-ellipsis': true, 'disabled': reloading }" popover-open=".date-aggregation-popover-menu"
+            <f7-link class="link" :class="{ 'tabbar-item-changed': assetTrendsDateAggregationType !== ChartDateAggregationType.Default.type, 'disabled': reloading }" popover-open=".date-aggregation-popover-menu"
                      v-if="analysisType === StatisticsAnalysisType.AssetTrends">
-                <span :class="{ 'tabbar-item-changed': assetTrendsDateAggregationType !== ChartDateAggregationType.Default.type }">{{ queryAssetTrendsDateAggregationTypeName }}</span>
+                <f7-icon f7="square_stack_3d_up" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ queryAssetTrendsDateAggregationTypeName }}</span>
             </f7-link>
-            <f7-link class="tabbar-text-with-ellipsis" :key="chartType.type"
+            <f7-link class="link" :class="{ 'tabbar-item-changed': queryChartType === chartType.type }" :key="chartType.type"
                      v-for="chartType in allChartTypes" @click="setChartType(chartType.type)">
-                <span :class="{ 'tabbar-item-changed': queryChartType === chartType.type }">{{ chartType.displayName }}</span>
+                <f7-icon :f7="chartType.type === CategoricalChartType.Pie.type ? 'chart_pie' : 'chart_bar_alt_fill'" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ chartType.displayName }}</span>
             </f7-link>
         </f7-toolbar>
 
@@ -905,8 +909,6 @@ init();
 
 <style>
 .statistics-page-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
     color: var(--f7-text-color);
 }
 
@@ -923,14 +925,17 @@ init();
     text-anchor: middle;
 }
 
-.statistics-pie-chart-total-amount-title {
+/** the unit is relative to the size of the chart, so the text always fits in the circle **/
+.statistics-pie-chart .statistics-pie-chart-total-amount-title {
+    font-size: 8.8px;
     -moz-transform: translateY(0.5em);
     -ms-transform: translateY(0.5em);
     -webkit-transform: translateY(0.5em);
     transform: translateY(0.5em);
 }
 
-.statistics-pie-chart-total-amount-value {
+.statistics-pie-chart .statistics-pie-chart-total-amount-value {
+    font-size: 9.6px;
     -moz-transform: translateY(2em);
     -ms-transform: translateY(2em);
     -webkit-transform: translateY(2em);

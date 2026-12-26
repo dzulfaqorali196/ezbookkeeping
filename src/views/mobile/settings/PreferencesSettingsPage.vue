@@ -13,7 +13,7 @@
                 </template>
             </f7-list-item>
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="/settings/account_category_display_order">
                 <template #after-title>
                     <div class="item-actual-title">
@@ -25,7 +25,7 @@
                 </template>
             </f7-list-item>
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="/settings/chart_color_scheme">
                 <template #after-title>
                     <div class="item-actual-title">
@@ -49,7 +49,7 @@
         <f7-block-title>{{ tt('Overview Page') }}</f7-block-title>
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="/settings/overview_layout">
                 <template #after-title>
                     <div class="item-actual-title">
@@ -71,7 +71,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showTimezoneUsedForStatisticsInHomePagePopup = true"
             >
@@ -97,7 +97,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="/settings/filter/account?type=homePageOverview"
                 :disabled="!hasAnyAccount">
                 <template #after-title>
@@ -112,7 +112,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 :disabled="!hasAnyTransactionCategory"
                 :link="`/settings/filter/category?type=homePageOverview&allowCategoryTypes=${CategoryType.Income},${CategoryType.Expense}`">
                 <template #after-title>
@@ -127,7 +127,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="/settings/filter/tag?type=homePageOverview"
                 :disabled="!hasAnyTransactionTag">
                 <template #after-title>
@@ -154,7 +154,7 @@
             </f7-list-item>
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".monthly-total-amount-type-popover-menu"
             >
                 <template #after-title>
@@ -199,7 +199,7 @@
             </f7-list-item>
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".default-keyword-search-matching-mode-popover-menu"
             >
                 <template #after-title>
@@ -231,7 +231,7 @@
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".quick-add-button-style-popover-menu"
             >
                 <template #after-title>
@@ -260,7 +260,7 @@
 
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 :disabled="quickSaveButtonStyleInMobileTransactionListPage === TransactionQuickSaveButtonStyle.Disabled.type"
                 popover-open=".quick-add-button-action-popover-menu"
             >
@@ -290,7 +290,7 @@
 
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".auto-save-draft-popover-menu"
             >
                 <template #after-title>
@@ -345,7 +345,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showTransactionPictureQualityPopup = true"
             >
@@ -398,7 +398,7 @@
         <f7-block-title>{{ tt('Account List Page') }}</f7-block-title>
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="/settings/filter/account?type=accountListTotalAmount"
                 :disabled="!hasAnyVisibleAccount">
                 <template #after-title>
@@ -413,7 +413,7 @@
             </f7-list-item>
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".account-list-default-credit-card-amount-popover-menu"
             >
                 <template #after-title>
@@ -440,7 +440,7 @@
                 </f7-popover>
             </f7-list-item>
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showReconciliationStatementDefaultDateRangePopup = true"
             >
@@ -470,7 +470,7 @@
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".exchange-rates-data-sort-by-popover-menu"
             >
                 <template #after-title>

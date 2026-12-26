@@ -8,9 +8,9 @@
 
 .statistics-list-item-text {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    column-gap: 6px;
 }
 
 .statistics-list-item .item-content {
@@ -25,6 +25,10 @@
 
         > .item-title {
             width: 100%;
+
+            > .statistics-percent-line {
+                margin-inline-end: 0;
+            }
         }
     }
 }
@@ -36,7 +40,6 @@
 .statistics-percent {
     font-size: 0.7em;
     opacity: 0.6;
-    margin-inline-start: 6px;
 }
 
 .statistics-item-end {

@@ -113,22 +113,25 @@
             </f7-list-item>
         </f7-list>
 
-        <f7-toolbar tabbar bottom :class="{ 'compact-tabbar': true, 'toolbar-item-auto-size': true, 'disabled': loading }">
-            <f7-link :class="{ 'disabled': !supportCalendar || !calendarView || currentYearMonth <= minYearMonth }"
+        <f7-toolbar tabbar icons bottom class="labeled-toolbar" :class="{ 'disabled': loading }">
+            <f7-link class="link labeled-toolbar-icon-link" :class="{ 'disabled': !supportCalendar || !calendarView || currentYearMonth <= minYearMonth }"
                      :aria-label="tt('Previous Period')" @click="shiftMonth(-1)">
-                <f7-icon class="icon-with-direction" f7="arrow_left_square"></f7-icon>
+                <f7-icon class="icon-with-direction" f7="chevron_left"></f7-icon>
             </f7-link>
-            <f7-link :class="{ 'tabbar-text-with-ellipsis': true, 'disabled': !supportCalendar || !calendarView }" popover-open=".scheduled-month-popover-menu">
-                <span :class="{ 'tabbar-item-changed': currentYearMonth !== minYearMonth }">{{ displayMonth }}</span>
+            <f7-link class="link" :class="{ 'tabbar-item-changed': currentYearMonth !== minYearMonth, 'disabled': !supportCalendar || !calendarView }" popover-open=".scheduled-month-popover-menu">
+                <f7-icon f7="calendar" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ displayMonth }}</span>
             </f7-link>
-            <f7-link :class="{ 'disabled': !supportCalendar || !calendarView }" :aria-label="tt('Next Period')" @click="shiftMonth(1)">
-                <f7-icon class="icon-with-direction" f7="arrow_right_square"></f7-icon>
+            <f7-link class="link labeled-toolbar-icon-link" :class="{ 'disabled': !supportCalendar || !calendarView }" :aria-label="tt('Next Period')" @click="shiftMonth(1)">
+                <f7-icon class="icon-with-direction" f7="chevron_right"></f7-icon>
             </f7-link>
-            <f7-link class="tabbar-text-with-ellipsis" :class="{ 'disabled': !supportCalendar }" @click="switchView(false)">
-                <span :class="{ 'tabbar-item-changed': !supportCalendar || !calendarView }">{{ tt('List View') }}</span>
+            <f7-link class="link" :class="{ 'tabbar-item-changed': !supportCalendar || !calendarView, 'disabled': !supportCalendar }" @click="switchView(false)">
+                <f7-icon f7="list_bullet" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ tt('List View') }}</span>
             </f7-link>
-            <f7-link class="tabbar-text-with-ellipsis" :class="{ 'disabled': !supportCalendar }" @click="switchView(true)">
-                <span :class="{ 'tabbar-item-changed': supportCalendar && calendarView }">{{ tt('Calendar View') }}</span>
+            <f7-link class="link" :class="{ 'tabbar-item-changed': supportCalendar && calendarView, 'disabled': !supportCalendar }" @click="switchView(true)">
+                <f7-icon f7="square_grid_4x3_fill" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ tt('Calendar View') }}</span>
             </f7-link>
         </f7-toolbar>
 

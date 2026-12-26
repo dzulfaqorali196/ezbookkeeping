@@ -100,3 +100,10 @@ const {
     getDisplayExpenseAmount
 } = usePeriodStatisticsWidgetBase({});
 </script>
+
+<style>
+.home-summary-misc > span {
+    display: inline-block;
+    white-space: nowrap;
+}
+</style>

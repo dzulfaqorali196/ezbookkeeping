@@ -10,13 +10,13 @@
 
         <f7-list strong inset dividers media-list class="margin-top-half skeleton-text" v-if="loading">
             <f7-list-item class="list-item-media-valign-middle"
-                          title="Current"
-                          text="Device Name (Browser xx.x.xxxx.xx)">
+                          title="Current">
                 <template #media>
                     <f7-icon f7="device_phone_portrait"></f7-icon>
                 </template>
-                <template #after>
-                    <small>MM/DD/YYYY HH:mm:ss</small>
+                <template #text>
+                    <div>Device Name (Browser xx.x.xxxx.xx)</div>
+                    <div>MM/DD/YYYY HH:mm:ss</div>
                 </template>
             </f7-list-item>
         </f7-list>
@@ -25,14 +25,14 @@
             <f7-list-item class="list-item-media-valign-middle" swipeout
                           :id="session.domId"
                           :title="tt(session.deviceName)"
-                          :text="session.deviceInfo"
                           :key="session.tokenId"
                           v-for="session in sessions">
                 <template #media>
                     <f7-icon :f7="session.icon"></f7-icon>
                 </template>
-                <template #after>
-                    <small>{{ session.lastSeenDateTime }}</small>
+                <template #text>
+                    <div>{{ session.deviceInfo }}</div>
+                    <div>{{ session.lastSeenDateTime }}</div>
                 </template>
                 <f7-swipeout-actions :left="textDirection === TextDirection.RTL"
                                      :right="textDirection === TextDirection.LTR"

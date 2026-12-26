@@ -48,23 +48,26 @@
             </f7-list>
         </f7-popover>
 
-        <f7-toolbar tabbar bottom class="compact-tabbar toolbar-item-auto-size transaction-list-toolbar">
-            <f7-link :class="{ 'disabled': loading || query.dateType === DateRange.All.type }" :aria-label="tt('Previous Period')" @click="shiftDateRange(query.minTime, query.maxTime, -1)">
-                <f7-icon class="icon-with-direction" f7="arrow_left_square"></f7-icon>
+        <f7-toolbar tabbar icons bottom class="labeled-toolbar">
+            <f7-link class="link labeled-toolbar-icon-link" :class="{ 'disabled': loading || query.dateType === DateRange.All.type }" :aria-label="tt('Previous Period')" @click="shiftDateRange(query.minTime, query.maxTime, -1)">
+                <f7-icon class="icon-with-direction" f7="chevron_left"></f7-icon>
             </f7-link>
-            <f7-link popover-open=".date-popover-menu" :class="{ 'tabbar-text-with-ellipsis': true, 'disabled': loading }">
-                <span :class="{ 'tabbar-item-changed': query.dateType !== DateRange.All.type }">{{ queryDateRangeName }}</span>
+            <f7-link class="link" popover-open=".date-popover-menu" :class="{ 'tabbar-item-changed': query.dateType !== DateRange.All.type, 'disabled': loading }">
+                <f7-icon f7="calendar" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ queryDateRangeName }}</span>
             </f7-link>
-            <f7-link :class="{ 'disabled': loading || query.dateType === DateRange.All.type }" :aria-label="tt('Next Period')" @click="shiftDateRange(query.minTime, query.maxTime, 1)">
-                <f7-icon class="icon-with-direction" f7="arrow_right_square"></f7-icon>
+            <f7-link class="link labeled-toolbar-icon-link" :class="{ 'disabled': loading || query.dateType === DateRange.All.type }" :aria-label="tt('Next Period')" @click="shiftDateRange(query.minTime, query.maxTime, 1)">
+                <f7-icon class="icon-with-direction" f7="chevron_right"></f7-icon>
             </f7-link>
-            <f7-link popover-open=".category-popover-menu" :class="{ 'tabbar-text-with-ellipsis': true, 'disabled': loading || query.type === 1 }">
-                <span :class="{ 'tabbar-item-changed': query.categoryIds }">{{ queryCategoryName }}</span>
+            <f7-link class="link" popover-open=".category-popover-menu" :class="{ 'tabbar-item-changed': query.categoryIds, 'disabled': loading || query.type === 1 }">
+                <f7-icon f7="square_grid_2x2" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ queryCategoryName }}</span>
             </f7-link>
-            <f7-link popover-open=".account-popover-menu" :class="{ 'tabbar-text-with-ellipsis': true, 'disabled': loading }">
-                <span :class="{ 'tabbar-item-changed': query.accountIds }">{{ queryAccountName }}</span>
+            <f7-link class="link" popover-open=".account-popover-menu" :class="{ 'tabbar-item-changed': query.accountIds, 'disabled': loading }">
+                <f7-icon f7="creditcard" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ queryAccountName }}</span>
             </f7-link>
-            <f7-link popover-open=".more-popover-menu" :class="{ 'disabled': loading }" :aria-label="tt('More')">
+            <f7-link class="link labeled-toolbar-icon-link" popover-open=".more-popover-menu" :class="{ 'disabled': loading }" :aria-label="tt('More')">
                 <f7-icon f7="ellipsis_vertical" :class="{ 'tabbar-item-changed': query.type > 0 || query.amountFilter || query.tagFilter }"></f7-icon>
             </f7-link>
         </f7-toolbar>
@@ -1578,10 +1581,6 @@ init();
 </script>
 
 <style>
-.transaction-list-toolbar .toolbar-inner {
-    padding-inline-end: 8px;
-}
-
 .list.transaction-amount-list .transaction-amount-statistics {
     overflow: hidden;
     text-overflow: ellipsis;

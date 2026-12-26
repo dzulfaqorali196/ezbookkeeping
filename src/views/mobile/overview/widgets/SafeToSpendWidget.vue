@@ -11,21 +11,21 @@
                 <div class="safe-to-spend-hint" v-else>{{ tt('No budget has been set, add budget=150000 to the description of an expense category') }}</div>
             </template>
             <template #footer v-if="hasBudget">
-                <div class="overview-transaction-footer default-text-color display-flex justify-content-space-between" :key="item.id" v-for="item in displayDailyItems">
+                <div class="overview-transaction-footer default-text-color name-and-amount" :key="item.id" v-for="item in displayDailyItems">
                     <span>{{ item.name }}</span>
-                    <span class="margin-left-half text-truncate" :class="{ 'text-color-red': item.overspent }">{{ item.amount }}</span>
+                    <span :class="{ 'text-color-red': item.overspent }">{{ item.amount }}</span>
                 </div>
-                <div class="overview-transaction-footer display-flex justify-content-space-between" v-if="displayMode !== SafeToSpendDisplayMode.Summary">
+                <div class="overview-transaction-footer name-and-amount" v-if="displayMode !== SafeToSpendDisplayMode.Summary">
                     <span>{{ tt('Spent today') }}</span>
-                    <span class="margin-left-half text-truncate">{{ displaySpentToday }}</span>
+                    <span>{{ displaySpentToday }}</span>
                 </div>
-                <div class="overview-transaction-footer display-flex justify-content-space-between" v-if="displayMode !== SafeToSpendDisplayMode.Summary">
+                <div class="overview-transaction-footer name-and-amount" v-if="displayMode !== SafeToSpendDisplayMode.Summary">
                     <span>{{ tt('Today\'s allowance') }}</span>
-                    <span class="margin-left-half text-truncate">{{ displayTodayAllowance }}</span>
+                    <span>{{ displayTodayAllowance }}</span>
                 </div>
-                <div class="overview-transaction-footer display-flex justify-content-space-between">
+                <div class="overview-transaction-footer name-and-amount">
                     <span>{{ tt('Days until payday') }}</span>
-                    <span class="margin-left-half text-truncate">{{ displayRemainingDays }}</span>
+                    <span>{{ displayRemainingDays }}</span>
                 </div>
                 <div class="overview-transaction-footer text-color-orange" :key="warning" v-for="warning in warnings">{{ warning }}</div>
             </template>
@@ -37,9 +37,9 @@
                 <ItemIcon :icon-type="getCategoryIconType(item.category.iconType)" :icon-id="item.category.icon" :color="item.category.color" />
             </template>
             <template #title>
-                <div class="display-flex justify-content-space-between">
-                    <span class="text-truncate">{{ item.category.name }}</span>
-                    <small class="safe-to-spend-item-amount" :class="{ 'text-color-red': item.overspent }">{{ item.amount }}</small>
+                <div class="name-and-amount">
+                    <span>{{ item.category.name }}</span>
+                    <small :class="{ 'text-color-red': item.overspent }">{{ item.amount }}</small>
                 </div>
                 <f7-progressbar class="margin-top-half" :progress="item.percent" :color="item.overspent ? 'red' : undefined" v-if="item.amount"></f7-progressbar>
             </template>
@@ -113,9 +113,8 @@ const visibleItems = computed<SafeToSpendDisplayItem[]>(() => {
     white-space: normal;
 }
 
-.safe-to-spend-widget .safe-to-spend-item-amount {
-    flex: 0 0 auto;
-    margin-inline-start: 8px;
+.safe-to-spend-widget.overview-transaction-list .overview-transaction-footer {
+    white-space: normal;
 }
 
 .safe-to-spend-widget .overview-transaction-footer,

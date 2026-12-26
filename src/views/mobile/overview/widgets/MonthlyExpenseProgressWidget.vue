@@ -9,9 +9,9 @@
                 <div class="overview-widget-primary-amount" :class="{ 'text-expense': !!currentDisplayExpenseAmount }" v-else-if="!loading">
                     {{ currentDisplayExpenseAmount || tt('No data') }}
                 </div>
-                <div class="display-flex justify-content-space-between">
+                <div class="name-and-amount">
                     <small>{{ tt('Month elapsed') }}</small>
-                    <small class="margin-left-half text-truncate skeleton-text" v-if="loading">100.0</small>
+                    <small class="skeleton-text" v-if="loading">100.0</small>
                     <small v-else-if="!loading">{{ displayElapsedPercent }}</small>
                 </div>
                 <f7-progressbar class="margin-top-half" :progress="currentMonthElapsedPercent * 100"></f7-progressbar>
@@ -19,15 +19,15 @@
         </f7-list-item>
         <f7-list-item class="item-title-full-line">
             <template #footer>
-                <div class="overview-transaction-footer default-text-color display-flex justify-content-space-between">
+                <div class="overview-transaction-footer default-text-color name-and-amount">
                     <span>{{ tt('Estimated month-end expense') }}</span>
-                    <div class="margin-left-half text-truncate skeleton-text" v-if="loading">0.00 USD</div>
-                    <span class="margin-left-half text-truncate" v-else-if="!loading">{{ displayEstimatedExpense }}</span>
+                    <div class="skeleton-text" v-if="loading">0.00 USD</div>
+                    <span v-else-if="!loading">{{ displayEstimatedExpense }}</span>
                 </div>
-                <div class="overview-transaction-footer display-flex justify-content-space-between">
+                <div class="overview-transaction-footer name-and-amount">
                     <span>{{ tt('Last month total') }}</span>
-                    <div class="margin-left-half text-truncate skeleton-text" v-if="loading">0.00 USD</div>
-                    <span class="margin-left-half text-truncate" v-else-if="!loading">{{ displayLastMonthExpense }}</span>
+                    <div class="skeleton-text" v-if="loading">0.00 USD</div>
+                    <span v-else-if="!loading">{{ displayLastMonthExpense }}</span>
                 </div>
             </template>
         </f7-list-item>

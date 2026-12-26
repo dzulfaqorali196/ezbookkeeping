@@ -5,7 +5,7 @@
         <f7-block-title class="margin-top">{{ tt('Common Settings') }}</f7-block-title>
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showDefaultChartDataTypePopup = true"
             >
@@ -31,7 +31,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showDefaultTimezoneTypePopup = true"
             >
@@ -58,7 +58,7 @@
 
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".default-keyword-search-matching-mode-popover-menu"
             >
                 <template #after-title>
@@ -86,7 +86,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="/settings/filter/account?type=statisticsDefault"
                 :disabled="!hasAnyAccount">
                 <template #after-title>
@@ -101,7 +101,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="/settings/filter/category?type=statisticsDefault"
                 :disabled="!hasAnyTransactionCategory">
                 <template #after-title>
@@ -117,7 +117,7 @@
 
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".default-sort-order-popover-menu"
             >
                 <template #after-title>
@@ -149,7 +149,7 @@
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
                 link="#"
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 popover-open=".default-categorical-chart-type-popover-menu"
             >
                 <template #after-title>
@@ -177,7 +177,7 @@
             </f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showDefaultCategoricalChartDateRangePopup = true"
             >
@@ -206,7 +206,7 @@
         <f7-block-title>{{ tt('Trend Analysis Settings') }}</f7-block-title>
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showDefaultTrendChartDateRangePopup = true"
             >
@@ -235,7 +235,7 @@
         <f7-block-title>{{ tt('Asset Trends Settings') }}</f7-block-title>
         <f7-list strong inset dividers class="settings-list">
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showDefaultAssetTrendsChartDateRangePopup = true"
             >

@@ -39,7 +39,7 @@
             <f7-list-item :title="tt('Text Size')" link="/settings/textsize"></f7-list-item>
 
             <f7-list-item
-                class="item-truncate-after-text"
+                class="item-wrap-after-text"
                 link="#"
                 @click="showTimezonePopup = true"
             >

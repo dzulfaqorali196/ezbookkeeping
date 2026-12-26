@@ -46,9 +46,9 @@
                     <ItemIcon :icon-type="getCategoryIconType(item.category.iconType)" :icon-id="item.category.icon" :color="item.category.color" />
                 </template>
                 <template #title>
-                    <div class="display-flex justify-content-space-between">
-                        <span class="text-truncate">{{ item.category.name }}</span>
-                        <small class="budget-list-amount" :class="{ 'text-color-red': item.overspent }">{{ item.amount }}</small>
+                    <div class="name-and-amount">
+                        <span>{{ item.category.name }}</span>
+                        <small :class="{ 'text-color-red': item.overspent }">{{ item.amount }}</small>
                     </div>
                     <f7-progressbar class="margin-top-half" :progress="item.percent" :color="item.overspent ? 'red' : undefined" v-if="item.amount"></f7-progressbar>
                 </template>
@@ -258,15 +258,14 @@ reload();
 </script>
 
 <style>
-.budget-list .budget-list-amount {
-    flex: 0 0 auto;
-    margin-inline-start: 8px;
-}
-
 .budget-list .budget-list-footer {
     padding-top: 4px;
     line-height: 1.4;
     white-space: normal;
+}
+
+.budget-ai-input textarea {
+    min-height: 64px;
 }
 
 .budget-ai-input .item-title,

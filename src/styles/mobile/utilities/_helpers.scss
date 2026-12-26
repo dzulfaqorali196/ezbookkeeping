@@ -21,6 +21,25 @@
     text-overflow: ellipsis;
 }
 
+/** a name and an amount in the same line, the amount moves to the next line when there is not enough room for both **/
+.name-and-amount {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 8px;
+
+    > :first-child {
+        min-width: 0;
+        overflow-wrap: break-word;
+    }
+
+    > :last-child {
+        margin-inline-start: auto;
+        white-space: nowrap;
+    }
+}
+
 .margin-inline-start {
     margin-inline-start: var(--f7-typography-margin) !important;
 }
@@ -140,26 +159,20 @@ html[dir="rtl"] .code-textarea {
     text-overflow: ellipsis;
 }
 
-.settings-list .item-truncate-after-text .item-inner {
+.settings-list .item-wrap-after-text .item-inner {
     > .item-actual-title {
-        display: flex;
-        flex-shrink: 0;
-        max-width: 80%;
-
-        > span {
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
+        flex: 1 1 0;
+        min-width: 0;
+        overflow-wrap: break-word;
     }
 
     > .item-after {
         display: block;
-        flex-shrink: 1;
-        min-width: 0;
-        max-width: 70%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        position: relative;
+        max-width: 50%;
+        white-space: normal;
+        text-align: end;
+        text-wrap: balance;
+        overflow-wrap: break-word;
     }
 }
 
