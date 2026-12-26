@@ -7,19 +7,17 @@
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
 
         <f7-toolbar tabbar icons bottom class="main-tabbar">
-            <f7-link class="link" href="/transaction/list" :aria-label="tt('Details')">
+            <f7-link class="link" href="/transaction/list" :aria-label="tt('Transaction History')">
                 <f7-icon f7="square_list" aria-hidden="true"></f7-icon>
-                <span class="tabbar-label">{{ tt('Details') }}</span>
+                <span class="tabbar-label">{{ tt('History') }}</span>
             </f7-link>
             <f7-link class="link" href="/account/list" :aria-label="tt('Accounts')">
                 <f7-icon f7="creditcard" aria-hidden="true"></f7-icon>
                 <span class="tabbar-label">{{ tt('Accounts') }}</span>
             </f7-link>
-            <!-- "homepage-add-button" must have the "dragenabled" class, otherwise the popover disappears immediately after the second long press -->
-            <f7-link id="homepage-add-button" class="link dragenabled"
-                     href="/transaction/add"
+            <f7-link id="homepage-add-button" class="link"
                      :aria-label="tt('Add Transaction')"
-                     @taphold="openTransactionTemplatePopover">
+                     @click="showAddMenuSheet = true">
                 <f7-icon f7="plus_square" class="ebk-tarbar-big-icon" aria-hidden="true"></f7-icon>
             </f7-link>
             <f7-link class="link" href="/statistic/transaction" :aria-label="tt('Statistics')">
@@ -32,34 +30,9 @@
             </f7-link>
         </f7-toolbar>
 
-        <f7-popover class="template-popover-menu" target-el="#homepage-add-button"
-                    v-model:opened="showTransactionTemplatePopover">
-            <f7-list dividers v-if="hasTransactionAddMenuItems">
-                <f7-list-item key="AIClipboardTextRecognition" link="#" no-chevron popover-close
-                              :title="tt('AI Clipboard Text Recognition')"
-                              @click="addByRecognizingClipboardText"
-                              v-if="isTransactionFromAITextRecognitionEnabled()">
-                    <template #media>
-                        <f7-icon f7="wand_stars"></f7-icon>
-                    </template>
-                </f7-list-item>
-                <f7-list-item key="AIImageRecognition" link="#" no-chevron popover-close
-                              :title="tt('AI Image Recognition')"
-                              @click="showAIReceiptImageRecognitionSheet = true"
-                              v-if="isTransactionFromAIImageRecognitionEnabled()">
-                    <template #media>
-                        <f7-icon f7="wand_stars"></f7-icon>
-                    </template>
-                </f7-list-item>
-                <f7-list-item popover-close :key="template.id" :title="template.name"
-                              :link="'/transaction/add?templateId=' + template.id"
-                              v-for="template in allNormalTransactionTemplates">
-                    <template #media>
-                        <f7-icon f7="doc_plaintext"></f7-icon>
-                    </template>
-                </f7-list-item>
-            </f7-list>
-        </f7-popover>
+        <add-menu-sheet :templates="allNormalTransactionTemplates"
+                        v-model:show="showAddMenuSheet"
+                        @navigate="onNavigate"/>
 
         <a-i-image-recognition-sheet ref="aiImageRecognitionSheet"
                                      v-model:show="showAIReceiptImageRecognitionSheet"
@@ -69,6 +42,7 @@
 
 <script setup lang="ts">
 import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/components/mobile/AIImageRecognitionSheet.vue';
+import AddMenuSheet from '@/components/mobile/AddMenuSheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
 import { ref, computed, useTemplateRef, onMounted, onUnmounted } from 'vue';
@@ -106,10 +80,6 @@ import {
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
-import {
-    isTransactionFromAITextRecognitionEnabled,
-    isTransactionFromAIImageRecognitionEnabled
-} from '@/lib/server_settings.ts';
 import logger from '@/lib/logger.ts';
 
 type AIImageRecognitionSheetType = InstanceType<typeof AIImageRecognitionSheet>;
@@ -130,7 +100,7 @@ const overviewStore = useOverviewStore();
 const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiImageRecognitionSheet');
 
 const loading = ref<boolean>(true);
-const showTransactionTemplatePopover = ref<boolean>(false);
+const showAddMenuSheet = ref<boolean>(false);
 const showAIReceiptImageRecognitionSheet = ref<boolean>(false);
 
 const allNormalTransactionTemplates = computed<TransactionTemplate[]>(() => transactionTemplatesStore.allVisibleNormalTemplates);
@@ -143,14 +113,6 @@ const layout = computed<MobileOverviewLayout>(() => {
         return DEFAULT_MOBILE_OVERVIEW_LAYOUT;
     }
 });
-
-const hasTransactionAddMenuItems = computed<boolean>(() => isTransactionFromAITextRecognitionEnabled() || isTransactionFromAIImageRecognitionEnabled() || (allNormalTransactionTemplates.value && allNormalTransactionTemplates.value.length > 0));
-
-function openTransactionTemplatePopover(): void {
-    if (hasTransactionAddMenuItems.value) {
-        showTransactionTemplatePopover.value = true;
-    }
-}
 
 function init(): void {
     if (isUserLogined() && isUserUnlocked()) {
@@ -342,6 +304,7 @@ function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): vo
 
 function onPageAfterIn(): void {
     if (!loading.value) {
+        accountsStore.loadAllAccounts({ force: false }).catch(error => logger.warn('failed to reload the accounts', error));
         reload();
     }
 }
@@ -434,10 +397,5 @@ init();
     width: var(--ebk-big-icon-button-size);
     height: var(--ebk-big-icon-button-size);
     line-height: var(--ebk-big-icon-button-size);
-}
-
-.template-popover-menu .popover-inner {
-    max-height: 400px;
-    overflow-y: auto;
 }
 </style>

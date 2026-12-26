@@ -83,6 +83,7 @@ import {
 } from '@/lib/datetime.ts';
 import { getFinalAccountIdsByFilteredAccountIds } from '@/lib/account.ts';
 import { getFinalCategoryIdsByFilteredCategoryIds } from '@/lib/category.ts';
+import { getNewDebtCategoryIds } from '@/lib/debt.ts';
 import {
     sortStatisticsItems,
     isTransactionStatisticsEquals,
@@ -1632,7 +1633,11 @@ export const useStatisticsStore = defineStore('statistics', () => {
         if (filter && isObject(filter.filterCategoryIds)) {
             transactionStatisticsFilter.value.filterCategoryIds = filter.filterCategoryIds;
         } else {
-            transactionStatisticsFilter.value.filterCategoryIds = settingsStore.appSettings.statistics.defaultTransactionCategoryFilter || {};
+            // New debts are not expenses, the user can still select them in the category filter
+            transactionStatisticsFilter.value.filterCategoryIds = {
+                ...settingsStore.appSettings.statistics.defaultTransactionCategoryFilter,
+                ...Object.fromEntries(getNewDebtCategoryIds(transactionCategoriesStore.allTransactionCategoriesMap).map(id => [id, true]))
+            };
         }
 
         if (filter && isString(filter.tagFilter)) {

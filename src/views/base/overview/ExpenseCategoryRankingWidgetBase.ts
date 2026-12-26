@@ -18,6 +18,7 @@ import type { Account } from '@/models/account.ts';
 import type { TransactionCategory } from '@/models/transaction_category.ts';
 
 import { BIG_DECIMAL_ZERO, parseBigDecimal } from '@/lib/numeral.ts';
+import { isNewDebtCategory } from '@/lib/debt.ts';
 
 export interface RankingItem {
     id: string;
@@ -129,7 +130,7 @@ export function useExpenseCategoryRankingWidgetBase(props: CommonExpenseCategory
 
     function isCategoryExcluded(category: TransactionCategory): boolean {
         const excludedCategories = settingsStore.appSettings.overviewTransactionCategoryFilterInHomePage;
-        return !!excludedCategories[category.id] || (category.parentId !== '0' && !!excludedCategories[category.parentId]);
+        return isNewDebtCategory(category) || !!excludedCategories[category.id] || (category.parentId !== '0' && !!excludedCategories[category.parentId]);
     }
 
     function getDisplayAmount(amount: BigDecimal, incomplete: boolean): string {

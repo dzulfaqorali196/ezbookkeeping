@@ -59,6 +59,10 @@
                         <span style="margin-inline-start: 10px">{{ accountCategoryTotalBalance(accountCategory, showAvailableCreditForCreditCard) }}</span>
                     </small>
                     <small class="account-list-credit-card-amount-link" :class="{ 'disabled': sortable }"
+                         v-if="accountCategory.type === AccountCategory.DebtAccount.type">
+                        <f7-link href="/debt" :text="tt('Add or Pay')"></f7-link>
+                    </small>
+                    <small class="account-list-credit-card-amount-link" :class="{ 'disabled': sortable }"
                          v-if="accountCategory.type === AccountCategory.CreditCard.type">
                         <f7-link href="#" class="text-color-gray" popover-open=".credit-card-amount-popover">
                             <span class="text-truncate">{{ showAvailableCreditForCreditCard ? tt('pageSpecific.accountListPage.availableBalance') : tt('pageSpecific.accountListPage.outstandingBalance') }}</span>

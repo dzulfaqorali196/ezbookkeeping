@@ -10,6 +10,7 @@ import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 
 import { BIG_DECIMAL_ZERO, parseBigDecimal } from '@/lib/numeral.ts';
 import { getSafeToSpendBudgetDays, parseSafeToSpendDate } from '@/lib/safe_to_spend.ts';
+import { isNewDebtCategory } from '@/lib/debt.ts';
 import {
     type BudgetPlan,
     type BudgetPlanScope,
@@ -60,7 +61,7 @@ export function useBudgetPageBase(startDay: number, firstBalanceDate: string) {
         }
 
         return (categoriesStore.allTransactionCategories[CategoryType.Expense] ?? []).filter(category => !category.hidden)
-            .flatMap(category => category.subCategories ?? []).filter(category => !category.hidden)
+            .flatMap(category => category.subCategories ?? []).filter(category => !category.hidden && !isNewDebtCategory(category))
             .map(category => ({ id: category.id, name: category.name, comment: category.comment, spent: spent[category.id] ?? 0 }));
     });
 

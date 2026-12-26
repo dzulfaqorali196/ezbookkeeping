@@ -67,6 +67,7 @@ import {
 import { getSafeToSpendPeriod } from '@/lib/safe_to_spend.ts';
 import { getFinalAccountIdsByFilteredAccountIds } from '@/lib/account.ts';
 import { getFinalCategoryIdsByFilteredCategoryIds } from '@/lib/category.ts';
+import { getNewDebtCategoryIds } from '@/lib/debt.ts';
 import services, { type ApiResponsePromise } from '@/lib/services.ts';
 import logger from '@/lib/logger.ts';
 
@@ -350,6 +351,16 @@ export const useOverviewStore = defineStore('overview', () => {
         safeToSpendStatisticsStateInvalid.value = {};
     }
 
+    // New debts are not expenses, so their categories are always left out of the amounts in the home page
+    function getExcludedCategoryIds(): Promise<string[]> {
+        return transactionCategoriesStore.loadAllCategories({ force: false }).catch(error => {
+            logger.warn('failed to load categories before loading the amounts', error);
+        }).then(() => [...new Set([
+            ...objectFieldWithValueToArrayItem(settingsStore.appSettings.overviewTransactionCategoryFilterInHomePage, true),
+            ...getNewDebtCategoryIds(transactionCategoriesStore.allTransactionCategoriesMap)
+        ])]);
+    }
+
     function loadTransactionOverview({ force, months }: { force: boolean, months?: number }): Promise<TransactionAmountsResponse> {
         const requestedMonths: number = normalizeInteger(months, 1, 1, 12);
         let dateChanged: boolean = false;
@@ -386,11 +397,10 @@ export const useOverviewStore = defineStore('overview', () => {
         }
 
         const excludeAccountIds: string[] = objectFieldWithValueToArrayItem(settingsStore.appSettings.overviewAccountFilterInHomePage, true);
-        const excludeCategoryIds: string[] = objectFieldWithValueToArrayItem(settingsStore.appSettings.overviewTransactionCategoryFilterInHomePage, true);
         const tagFilter: string = settingsStore.appSettings.overviewTransactionTagFilterInHomePage;
 
         return new Promise((resolve, reject) => {
-            services.getTransactionAmounts(requestParams, excludeAccountIds, excludeCategoryIds, tagFilter).then(response => {
+            getExcludedCategoryIds().then(excludeCategoryIds => services.getTransactionAmounts(requestParams, excludeAccountIds, excludeCategoryIds, tagFilter)).then(response => {
                 const data = response.data;
 
                 if (!data || !data.success || !data.result) {
@@ -728,19 +738,18 @@ export const useOverviewStore = defineStore('overview', () => {
         }
 
         const excludeAccountIds = objectFieldWithValueToArrayItem(settingsStore.appSettings.overviewAccountFilterInHomePage, true);
-        const excludeCategoryIds = objectFieldWithValueToArrayItem(settingsStore.appSettings.overviewTransactionCategoryFilterInHomePage, true);
         const endTime = transactionDataRange.value.today.endTime;
         const startTime = getUnixTimeAfterUnixTime(getUnixTimeBeforeUnixTime(transactionDataRange.value.today.startTime, Math.max(1, months), 'months'), 1, 'days');
 
         return new Promise((resolve, reject) => {
-            services.getTransactionDailyAmounts({
+            getExcludedCategoryIds().then(excludeCategoryIds => services.getTransactionDailyAmounts({
                 startTime: startTime,
                 endTime: endTime,
                 useTransactionTimezone: settingsStore.appSettings.timezoneUsedForStatisticsInHomePage === TimezoneTypeForStatistics.TransactionTimezone.type,
                 excludeAccountIds: excludeAccountIds,
                 excludeCategoryIds: excludeCategoryIds,
                 tagFilter: settingsStore.appSettings.overviewTransactionTagFilterInHomePage
-            }).then(response => {
+            })).then(response => {
                 const data = response.data;
 
                 if (!data || !data.success || !data.result) {

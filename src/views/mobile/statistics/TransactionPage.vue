@@ -531,6 +531,9 @@ function init(): void {
         accountsStore.loadAllAccounts({ force: false }),
         transactionCategoriesStore.loadAllCategories({ force: false })
     ]).then(() => {
+        // The default filter depends on the categories
+        statisticsStore.initTransactionStatisticsFilter(analysisType.value);
+
         if (analysisType.value === StatisticsAnalysisType.CategoricalAnalysis) {
             return statisticsStore.loadCategoricalAnalysis({
                 force: false

@@ -23,6 +23,8 @@ import TextSizeSettingsPage from '@/views/mobile/settings/TextSizeSettingsPage.v
 import PreferencesSettingsPage from '@/views/mobile/settings/PreferencesSettingsPage.vue';
 import OverviewLayoutEditorPage from '@/views/mobile/overview/LayoutEditorPage.vue';
 import BudgetPage from '@/views/mobile/BudgetPage.vue';
+import DebtListPage from '@/views/mobile/debts/ListPage.vue';
+import DebtEditPage from '@/views/mobile/debts/EditPage.vue';
 import ChartColorSchemeSettingsPage from '@/views/mobile/settings/ChartColorSchemeSettingsPage.vue';
 import AccountCategoryDisplayOrderSettingsPage from '@/views/mobile/settings/AccountCategoryDisplayOrderSettingsPage.vue';
 import ApplicationCloudSyncSettingsPage from '@/views/mobile/settings/ApplicationCloudSyncSettingsPage.vue';
@@ -248,6 +250,16 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/budget',
         async: asyncResolve(BudgetPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/debt',
+        async: asyncResolve(DebtListPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/debt/add',
+        async: asyncResolve(DebtEditPage),
         beforeEnter: [checkLogin]
     },
     {

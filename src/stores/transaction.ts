@@ -64,6 +64,7 @@ import { parseDateTimeFromUnixTimeWithTimezoneOffset } from '@/lib/datetime.ts';
 import { BIG_DECIMAL_ZERO, parseBigDecimal, getAmountWithDecimalNumberCount } from '@/lib/numeral.ts';
 import { getCurrencyFraction } from '@/lib/currency.ts';
 import { getFirstVisibleCategoryId } from '@/lib/category.ts';
+import { isNewDebtCategory } from '@/lib/debt.ts';
 import { clearTransactionPictureCache, deleteTransactionPictureCacheEntries } from '@/lib/cache.ts';
 import { isTransactionsEquals } from '@/lib/transaction.ts';
 import services, { type ApiResponsePromise } from '@/lib/services.ts';
@@ -237,7 +238,7 @@ export const useTransactionsStore = defineStore('transactions', () => {
                     if (lastMonthList.inflowOutflowTotalAmount.incompleteExpense || lastMonthList.inflowOutflowTotalAmount.incompleteIncome
                         || lastMonthList.incomeExpenseTotalAmount.incompleteExpense || lastMonthList.incomeExpenseTotalAmount.incompleteIncome) {
                         // calculate the total amount of last month which has incomplete total amount before starting to process a new request
-                        calculateMonthTotalAmount(lastMonthList, defaultCurrency, transactionsFilter.value.accountIds, false);
+                        calculateMonthTotalAmount(lastMonthList, defaultCurrency, transactionsFilter.value.accountIds, false, !!transactionsFilter.value.categoryIds);
                     }
                 }
 
@@ -246,7 +247,7 @@ export const useTransactionsStore = defineStore('transactions', () => {
 
                     if (index === transactionPageWrapper.items.length - 1) {
                         // calculate the total amount of current month when processing the last transaction item of this request
-                        calculateMonthTotalAmount(currentMonthList, defaultCurrency, transactionsFilter.value.accountIds, true);
+                        calculateMonthTotalAmount(currentMonthList, defaultCurrency, transactionsFilter.value.accountIds, true, !!transactionsFilter.value.categoryIds);
                     }
                     continue;
                 }
@@ -261,7 +262,7 @@ export const useTransactionsStore = defineStore('transactions', () => {
 
                 if (!currentMonthList || currentMonthList.year !== transactionYear || currentMonthList.month !== transactionMonth) {
                     // calculate the total amount of current month when processing the first transaction item of the next month
-                    calculateMonthTotalAmount(currentMonthList, defaultCurrency, transactionsFilter.value.accountIds, false);
+                    calculateMonthTotalAmount(currentMonthList, defaultCurrency, transactionsFilter.value.accountIds, false, !!transactionsFilter.value.categoryIds);
 
                     const monthList: TransactionMonthList = {
                         year: transactionYear,
@@ -295,14 +296,14 @@ export const useTransactionsStore = defineStore('transactions', () => {
 
                 currentMonthList.items.push(Object.freeze(item));
                 // init the total amount struct of current month when processing the first transaction item of current month
-                calculateMonthTotalAmount(currentMonthList, defaultCurrency, transactionsFilter.value.accountIds, true);
+                calculateMonthTotalAmount(currentMonthList, defaultCurrency, transactionsFilter.value.accountIds, true, !!transactionsFilter.value.categoryIds);
             }
         }
 
         if (nextTimeSequenceId) {
             transactionsNextTimeId.value = nextTimeSequenceId;
         } else {
-            calculateMonthTotalAmount(transactions.value[transactions.value.length - 1] as TransactionMonthList, defaultCurrency, transactionsFilter.value.accountIds, false);
+            calculateMonthTotalAmount(transactions.value[transactions.value.length - 1] as TransactionMonthList, defaultCurrency, transactionsFilter.value.accountIds, false, !!transactionsFilter.value.categoryIds);
             transactionsNextTimeId.value = -1;
         }
     }
@@ -342,7 +343,7 @@ export const useTransactionsStore = defineStore('transactions', () => {
                     if (transactionMonthList.items.length < 1) {
                         transactions.value.splice(monthIndex, 1);
                     } else {
-                        calculateMonthTotalAmount(transactionMonthList, defaultCurrency, transactionsFilter.value.accountIds, monthIndex >= transactions.value.length - 1 && transactionsNextTimeId.value > 0);
+                        calculateMonthTotalAmount(transactionMonthList, defaultCurrency, transactionsFilter.value.accountIds, monthIndex >= transactions.value.length - 1 && transactionsNextTimeId.value > 0, !!transactionsFilter.value.categoryIds);
                     }
 
                     return;
@@ -368,12 +369,12 @@ export const useTransactionsStore = defineStore('transactions', () => {
             if (transactionMonthList.items.length < 1) {
                 transactions.value.splice(monthIndex, 1);
             } else {
-                calculateMonthTotalAmount(transactionMonthList, defaultCurrency, transactionsFilter.value.accountIds, monthIndex >= transactions.value.length - 1 && transactionsNextTimeId.value > 0);
+                calculateMonthTotalAmount(transactionMonthList, defaultCurrency, transactionsFilter.value.accountIds, monthIndex >= transactions.value.length - 1 && transactionsNextTimeId.value > 0, !!transactionsFilter.value.categoryIds);
             }
         }
     }
 
-    function calculateMonthTotalAmount(transactionMonthList: TransactionMonthList | null, defaultCurrency: string, accountIds: string, incomplete: boolean): void {
+    function calculateMonthTotalAmount(transactionMonthList: TransactionMonthList | null, defaultCurrency: string, accountIds: string, incomplete: boolean, showNewDebts?: boolean): void {
         if (!transactionMonthList) {
             return;
         }
@@ -485,7 +486,13 @@ export const useTransactionsStore = defineStore('transactions', () => {
                 amount = balance;
             }
 
-            if (transaction.type === TransactionType.Expense) {
+            if (transaction.type === TransactionType.Expense && !showNewDebts && isNewDebtCategory(transactionCategoriesStore.allTransactionCategoriesMap[transaction.categoryId])) {
+                // Nothing has been spent for a new debt, it only flows out of the debt account
+                if (totalAccountIdsCount > 0) {
+                    totalOutflow = totalOutflow.add(amount);
+                    inflowOutflowDailyTotalAmount.expense = inflowOutflowDailyTotalAmount.expense.add(amount);
+                }
+            } else if (transaction.type === TransactionType.Expense) {
                 totalOutflow = totalOutflow.add(amount);
                 totalExpense = totalExpense.add(amount);
                 inflowOutflowDailyTotalAmount.expense = inflowOutflowDailyTotalAmount.expense.add(amount);

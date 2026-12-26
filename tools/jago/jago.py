@@ -27,6 +27,7 @@ SENDER = 'noreply@jago.com'
 TAG_AUTO = 'Otomatis'
 TAG_CHECK = 'Perlu dicek'
 INCOME, EXPENSE, TRANSFER = 2, 3, 4
+DEBT_ACCOUNT = 5
 MONTHS = {name: i + 1 for i, name in enumerate(
     'January February March April May June July August September October November December'.split())}
 
@@ -143,17 +144,20 @@ class Difi:
         return data['result']
 
     def load(self, default_account):
-        self.accounts, self.pockets, self.default_account = {}, {}, default_account
+        self.accounts, self.pockets, self.debts, self.default_account = {}, {}, set(), default_account
         for account in self.call('accounts/list.json'):
             items = {item['name']: item['id'] for item in account.get('subAccounts') or [account]}
             self.accounts.update(items)
+            if account['category'] == DEBT_ACCOUNT:
+                self.debts.update(items.values())
             if default_account in items:
                 self.pockets = items
         self.categories = {}
         for items in self.call('transaction/categories/list.json').values():
             for category in items:
                 for sub in category.get('subCategories') or []:
-                    if not sub.get('hidden'):
+                    # Kategori hutang baru bukan belanja, jadi tidak boleh dipakai untuk pembayaran
+                    if not sub.get('hidden') and 'tipe=hutang' not in sub.get('comment', '').replace(' ', '').lower():
                         self.categories[sub['type'], sub['name']] = sub['id']
         self.tags = {tag['name']: tag['id'] for tag in self.call('transaction/tags/list.json')}
 
@@ -266,7 +270,14 @@ def process(item, difi, state, config, dry):
     claimed = {record['id'] for record in state['records']} | set(state['claimed'])
     auto_tag = difi.tags.get(TAG_AUTO)
     for other in difi.between(when - timedelta(hours=3), when + timedelta(hours=3)):
-        if other['type'] != type_ or other['sourceAmount'] != amount * 100 or other['id'] in claimed:
+        if other['sourceAmount'] != amount * 100 or other['id'] in claimed:
+            continue
+        # Hutang baru dan belanja yang dibayarin orang tidak lewat Jago, sedangkan bayar hutang dan uang pinjaman dicatat sebagai transfer
+        source, target = other.get('sourceAccountId'), other.get('destinationAccountId')
+        same = other['type'] == type_ and source not in difi.debts
+        paid_debt = type_ == EXPENSE and other['type'] == TRANSFER and source == account and target in difi.debts
+        borrowed = type_ == INCOME and other['type'] == TRANSFER and target == account and source in difi.debts
+        if not (same or paid_debt or borrowed):
             continue
         if auto_tag in (other.get('tagIds') or []) and other['time'] != int(when.timestamp()):
             continue

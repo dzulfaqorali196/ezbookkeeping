@@ -32,6 +32,7 @@ class FakeDifi(jago.Difi):
     def __init__(self):
         self.pockets = {'Main Pocket': 'a1', 'Tabungan': 'a2', 'Pocket lain': 'a3'}
         self.accounts = {**self.pockets, 'Bank Contoh': 'b1'}
+        self.debts = {'d1'}
         self.pocket_guess = 'a2'
         self.categories = {(2, 'Makan'): 'c1', (2, 'Lain-lain'): 'c2', (3, 'Pindah antar rekening'): 'c3', (1, 'Refund dan lainnya'): 'c4'}
         self.tags, self.items, self.ai, self.next = {}, [], 'c1', 0
@@ -133,6 +134,27 @@ class ProcessTest(unittest.TestCase):
         self.run_mail(payment(pocket='999', amount='5.000'))
         self.run_mail(payment(pocket='888', amount='6.000'))
         self.assertEqual([item['sourceAccountId'] for item in self.difi.items], ['a2', 'a2', 'a1'])
+
+    def test_debts_are_not_mistaken_for_payments(self):
+        when = int(datetime(2026, 12, 26, 16, 0, tzinfo=jago.WIB).timestamp())
+        manual = {'sourceAmount': 2100000, 'time': when, 'categoryId': 'c1', 'comment': 'x'}
+        self.difi.items.append({**manual, 'id': 'dibayarin', 'type': 3, 'sourceAccountId': 'd1'})
+        self.difi.items.append({**manual, 'id': 'pinjam', 'type': 4, 'sourceAccountId': 'd1', 'destinationAccountId': 'a1'})
+        self.assertNotIn('sudah ada', self.run_mail(payment()))
+        self.assertEqual(len(self.difi.items), 3)
+
+    def test_paid_debt_is_not_recorded_again(self):
+        when = int(datetime(2026, 12, 26, 16, 0, tzinfo=jago.WIB).timestamp())
+        self.difi.items.append({'id': 'bayar', 'type': 4, 'sourceAmount': 2100000, 'time': when, 'categoryId': 'c3', 'comment': 'x', 'sourceAccountId': 'a1', 'destinationAccountId': 'd1'})
+        self.assertIn('sudah ada', self.run_mail(payment()))
+
+    def test_category_of_new_debts_is_never_used(self):
+        difi = jago.Difi('http://x', 't')
+        accounts = [{'name': 'Hutang', 'category': 5, 'id': 'g', 'subAccounts': [{'name': 'A', 'id': 'd1'}]}, {'name': 'Main Pocket', 'category': 8, 'id': 'a1'}]
+        categories = {'2': [{'subCategories': [{'name': 'Hutang baru', 'type': 2, 'id': 'h', 'comment': 'Tipe = hutang'}, {'name': 'Makan', 'type': 2, 'id': 'm', 'comment': ''}]}]}
+        difi.call = lambda path, body=None: accounts if path.startswith('accounts') else categories if 'categories' in path else []
+        difi.load('Main Pocket')
+        self.assertEqual((difi.debts, difi.categories), ({'d1'}, {(2, 'Makan'): 'm'}))
 
     def test_manual_entry_is_not_duplicated(self):
         when = int(datetime(2026, 12, 26, 17, 30, tzinfo=jago.WIB).timestamp())

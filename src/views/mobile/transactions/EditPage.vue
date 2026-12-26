@@ -242,6 +242,13 @@
                 </two-column-list-item-selection-sheet>
             </f7-list-item>
 
+            <f7-list-item class="transaction-edit-debt-hint" v-if="showDebtPaymentHint">
+                <template #title>
+                    <div>{{ tt('This records a payment: your balance and the debt both go down.') }}</div>
+                    <f7-link class="margin-top-half" :text="tt('Add a new debt instead')" @click="addDebtInstead"></f7-link>
+                </template>
+            </f7-list-item>
+
             <f7-list-item
                 class="transaction-edit-datetime list-item-with-header-and-title"
                 link="#" no-chevron
@@ -569,6 +576,7 @@ import {
 import { generateRandomUUID } from '@/lib/misc.ts';
 import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
+import { getDebtPageParams, isDebtAccount } from '@/lib/debt.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
     isTransactionPicturesEnabled,
@@ -729,6 +737,12 @@ const destinationAmountClass = computed<Record<string, boolean>>(() => {
 
     return classes;
 });
+
+const showDebtPaymentHint = computed<boolean>(() => mode.value === TransactionEditPageMode.Add
+    && pageTypeAndMode?.type === TransactionEditPageType.Transaction
+    && transaction.value.type === TransactionType.Transfer
+    && isDebtAccount(accountsStore.allAccountsMap[transaction.value.destinationAccountId])
+    && !isDebtAccount(accountsStore.allAccountsMap[transaction.value.sourceAccountId]));
 
 const transactionDisplayDate = computed<string>(() => {
     if (mode.value !== TransactionEditPageMode.View || !showTimeInDefaultTimezone.value) {
@@ -1089,6 +1103,19 @@ function init(): void {
     });
 }
 
+function addDebtInstead(): void {
+    const params = [`accountId=${transaction.value.destinationAccountId}`, `amount=${transaction.value.sourceAmount}`, `comment=${encodeURIComponent(transaction.value.comment)}`];
+
+    openDebtPage(params.join('&'));
+}
+
+// The form is replaced, so going back from the debt does not return to a transaction which was not wanted
+function openDebtPage(params: string): void {
+    submitted.value = true;
+    transactionsStore.clearTransactionDraft();
+    props.f7router.navigate(`/debt/add?${params}`, { reloadCurrent: true });
+}
+
 function save(afterAction: AfterSaveAction): void {
     const router = props.f7router;
 
@@ -1240,9 +1267,17 @@ function recognizeText(text: string): void {
     showCancelableLoading('Recognizing', 'AI can make mistakes. Check important info.');
 
     transactionsStore.recognizeTransactionText({ text }).then(response => {
-        updateTransactionModelFromRecognizedResponse(response);
         closeAllDialog();
         recognizing.value = false;
+
+        const debtPageParams = mode.value === TransactionEditPageMode.Add && pageTypeAndMode?.type === TransactionEditPageType.Transaction
+            ? getDebtPageParams(response, accountsStore.allAccountsMap, transactionCategoriesStore.allTransactionCategoriesMap) : null;
+
+        if (debtPageParams) {
+            openDebtPage(debtPageParams);
+        } else {
+            updateTransactionModelFromRecognizedResponse(response);
+        }
     }).catch(error => {
         closeAllDialog();
         recognizing.value = false;
@@ -1592,5 +1627,11 @@ init();
     height: calc(var(--ebk-transaction-picture-size) - 4px);
     border: 2px dashed #ccc;
     border-radius: 8px;
+}
+
+.transaction-edit-debt-hint .item-title {
+    white-space: normal;
+    font-size: 14px;
+    line-height: 1.4;
 }
 </style>

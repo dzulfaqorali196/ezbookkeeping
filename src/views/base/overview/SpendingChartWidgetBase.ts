@@ -14,6 +14,7 @@ import type { BigDecimal } from '@/core/numeral.ts';
 import type { TransactionCategory } from '@/models/transaction_category.ts';
 
 import { BIG_DECIMAL_ZERO, parseBigDecimal } from '@/lib/numeral.ts';
+import { isNewDebtCategory } from '@/lib/debt.ts';
 import { keys } from '@/core/base.ts';
 import { getTodayFirstUnixTime, getUnixTimeBeforeUnixTime, parseDateTimeFromUnixTime } from '@/lib/datetime.ts';
 
@@ -115,7 +116,7 @@ export function useSpendingChartWidgetBase(props: CommonSpendingChartWidgetProps
             const category = categoriesStore.allTransactionCategoriesMap[id];
             const amount = amounts[id];
 
-            if (category && amount && amount.isPositive()) {
+            if (category && !isNewDebtCategory(category) && amount && amount.isPositive()) {
                 items.push({ category, amount });
             }
         }
