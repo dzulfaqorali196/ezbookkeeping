@@ -5,7 +5,7 @@
             <f7-nav-title :title="tt(title)"></f7-nav-title>
             <f7-nav-right :class="{ 'navbar-compact-icons': true, 'disabled': loading }" v-if="mode !== TransactionEditPageMode.View || transaction.type !== TransactionType.ModifyBalance">
                 <f7-link icon-f7="ellipsis" :aria-label="tt('More')" @click="showMoreActionSheet = true"></f7-link>
-                <f7-link icon-f7="checkmark_alt" :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" :aria-label="tt('Save')" @click="save(AfterSaveAction.GoBack)" v-if="mode !== TransactionEditPageMode.View"></f7-link>
+                <f7-link icon-f7="checkmark_alt" :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" :aria-label="tt('Save')" @click="save(AfterSaveAction.GoBack)" v-if="mode !== TransactionEditPageMode.View && !showQuickEntry"></f7-link>
             </f7-nav-right>
         </f7-navbar>
 
@@ -28,7 +28,22 @@
             </f7-segmented>
         </f7-block>
 
-        <f7-list strong inset dividers class="margin-vertical-half skeleton-text" v-if="loading">
+        <quick-entry :disabled="loading || submitting || recognizing"
+                     :display-amount="getDisplayAmount(parseBigDecimal(transaction.sourceAmount), transaction.hideAmount, sourceAccountCurrency)"
+                     :currency="sourceAccountCurrency"
+                     :categories="allCategories[quickEntryCategoryType] ?? []"
+                     :accounts="allVisibleCategorizedAccounts"
+                     :source-account-name="sourceAccountName"
+                     :destination-account-name="destinationAccountName"
+                     :debt-hint="debtHint"
+                     v-model:transaction="transaction"
+                     @update:time="updateTransactionTime"
+                     @add-debt="addDebtInstead"
+                     @details="showQuickEntry = false"
+                     @save="saveQuickEntry"
+                     v-if="showQuickEntry"></quick-entry>
+
+        <f7-list strong inset dividers class="margin-vertical-half skeleton-text" v-else-if="loading">
             <f7-list-input label="Template Name" placeholder="Template Name" v-if="pageTypeAndMode?.type === TransactionEditPageType.Template"></f7-list-input>
             <f7-list-item
                 class="transaction-edit-amount ebk-large-amount"
@@ -109,12 +124,12 @@
                 v-if="transaction.type === TransactionType.Expense"
             >
                 <template #title>
-                    <div class="list-item-custom-title" v-if="hasVisibleExpenseCategories">
+                    <div class="list-item-custom-title" v-if="hasVisibleExpenseCategories && transaction.expenseCategoryId">
                         <span>{{ getTransactionPrimaryCategoryName(transaction.expenseCategoryId, allCategories[CategoryType.Expense]) }}</span>
                         <f7-icon class="category-separate-icon icon-with-direction" f7="chevron_right"></f7-icon>
                         <span>{{ getTransactionSecondaryCategoryName(transaction.expenseCategoryId, allCategories[CategoryType.Expense]) }}</span>
                     </div>
-                    <div class="list-item-custom-title" v-else-if="!hasVisibleExpenseCategories">
+                    <div class="list-item-custom-title" v-else>
                         <span>{{ tt('None') }}</span>
                     </div>
                 </template>
@@ -141,12 +156,12 @@
                 v-if="transaction.type === TransactionType.Income"
             >
                 <template #title>
-                    <div class="list-item-custom-title" v-if="hasVisibleIncomeCategories">
+                    <div class="list-item-custom-title" v-if="hasVisibleIncomeCategories && transaction.incomeCategoryId">
                         <span>{{ getTransactionPrimaryCategoryName(transaction.incomeCategoryId, allCategories[CategoryType.Income]) }}</span>
                         <f7-icon class="category-separate-icon icon-with-direction" f7="chevron_right"></f7-icon>
                         <span>{{ getTransactionSecondaryCategoryName(transaction.incomeCategoryId, allCategories[CategoryType.Income]) }}</span>
                     </div>
-                    <div class="list-item-custom-title" v-else-if="!hasVisibleIncomeCategories">
+                    <div class="list-item-custom-title" v-else>
                         <span>{{ tt('None') }}</span>
                     </div>
                 </template>
@@ -242,9 +257,9 @@
                 </two-column-list-item-selection-sheet>
             </f7-list-item>
 
-            <f7-list-item class="transaction-edit-debt-hint" v-if="hintDebtAccountId">
+            <f7-list-item class="transaction-edit-debt-hint" v-if="debtHint">
                 <template #title>
-                    <div>{{ tt(transaction.type === TransactionType.Transfer ? 'This records a payment: your balance and the debt both go down.' : 'This records a purchase which was paid for you: the debt grows and it counts in the budget.') }}</div>
+                    <div>{{ debtHint }}</div>
                     <f7-link class="margin-top-half" :text="tt('Add a new debt instead')" @click="addDebtInstead"></f7-link>
                 </template>
             </f7-list-item>
@@ -477,7 +492,7 @@
                 <f7-actions-button v-if="!transaction.hideAmount" @click="transaction.hideAmount = true">{{ tt('Hide Amount') }}</f7-actions-button>
             </f7-actions-group>
             <f7-actions-group v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && (mode === TransactionEditPageMode.Add || mode === TransactionEditPageMode.Edit) && isTransactionPicturesEnabled() && !showTransactionPictures">
-                <f7-actions-button @click="showTransactionPictures = true">{{ tt('Add Picture') }}</f7-actions-button>
+                <f7-actions-button @click="showTransactionPictures = true; showQuickEntry = false">{{ tt('Add Picture') }}</f7-actions-button>
             </f7-actions-group>
             <f7-actions-group v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.View && transaction.type !== TransactionType.ModifyBalance">
                 <f7-actions-button @click="duplicate(false, false)">{{ tt('Duplicate') }}</f7-actions-button>
@@ -490,14 +505,14 @@
             </f7-actions-group>
         </f7-actions>
 
-        <template #fixed v-if="quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomLeftFloating.type || quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomCenterFloating.type || quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomRightFloating.type">
+        <template #fixed v-if="!showQuickEntry && (quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomLeftFloating.type || quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomCenterFloating.type || quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomRightFloating.type)">
             <f7-fab id="quick-save-button" :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" :position="quickSaveButtonFloatingPosition"
                     :text="tt(quickSaveButtonTitle)"
                     @click="quickSave" v-if="mode !== TransactionEditPageMode.View">
             </f7-fab>
         </template>
 
-        <f7-toolbar id="quick-save-button" class="compact-tabbar" tabbar bottom v-if="quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomFixed.type && mode !== TransactionEditPageMode.View">
+        <f7-toolbar id="quick-save-button" class="compact-tabbar" tabbar bottom v-if="!showQuickEntry && quickSaveButtonStyleType === TransactionQuickSaveButtonStyle.BottomFixed.type && mode !== TransactionEditPageMode.View">
             <f7-link :class="{ 'disabled': inputIsEmpty || submitting || recognizing }" @click="quickSave">
                 <span class="tabbar-primary-link">{{ tt(quickSaveButtonTitle) }}</span>
             </f7-link>
@@ -527,8 +542,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, useTemplateRef, watch } from 'vue';
 import type { PhotoBrowser, Router } from 'framework7/types';
+
+import QuickEntry from './QuickEntry.vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS, showLoading, hideLoading, closeAllDialog } from '@/lib/ui/mobile.ts';
@@ -575,9 +592,10 @@ import {
     parseDateTimeFromUnixTimeWithTimezoneOffset
 } from '@/lib/datetime.ts';
 import { generateRandomUUID } from '@/lib/misc.ts';
-import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
+import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName, transactionTypeToCategoryType } from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
 import { getDebtPageParams, isDebtAccount } from '@/lib/debt.ts';
+import { saveCategoryUsage } from '@/lib/quick_entry.ts';
 import { isQuestion } from '@/lib/ask.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
@@ -708,6 +726,11 @@ const showTransactionPictures = ref<boolean>(pageTypeAndMode?.type === Transacti
     && settingsStore.appSettings.alwaysShowTransactionPicturesInMobileTransactionEditPage);
 const showAITextRecognitionSheet = ref<boolean>(false);
 
+// A new transaction starts with one screen for the amount and the category, the whole form is one tap away
+const showQuickEntry = ref<boolean>(pageTypeAndMode?.type === TransactionEditPageType.Transaction && pageTypeAndMode.mode === TransactionEditPageMode.Add
+    && !props.autoUploadPicture && !showTransactionPictures.value);
+const quickEntryCategoryType = computed<CategoryType>(() => transactionTypeToCategoryType(transaction.value.type) ?? CategoryType.Expense);
+
 const quickSaveButtonStyleType = computed<number>(() => settingsStore.appSettings.quickSaveButtonStyleInMobileTransactionListPage);
 const quickSaveButtonFloatingPosition = computed<string>(() => {
     switch (settingsStore.appSettings.quickSaveButtonStyleInMobileTransactionListPage) {
@@ -761,6 +784,21 @@ const hintDebtAccountId = computed<string>(() => {
     }
 
     return '';
+});
+
+const debtHint = computed<string>(() => {
+    if (!hintDebtAccountId.value) {
+        return '';
+    }
+
+    return tt(transaction.value.type === TransactionType.Transfer ? 'This records a payment: your balance and the debt both go down.' : 'This records a purchase which was paid for you: the debt grows and it counts in the budget.');
+});
+
+// These are not visible in the quick entry, so they should not be saved without being noticed
+const needsWholeForm = computed<boolean>(() => {
+    const { type, hideAmount, tagIds, pictures } = transaction.value;
+
+    return hideAmount || !!tagIds?.length || !!pictures?.length || (type === TransactionType.Transfer && sourceAccountCurrency.value !== destinationAccountCurrency.value);
 });
 
 const transactionDisplayDate = computed<string>(() => {
@@ -968,6 +1006,21 @@ function getQueryTransactionOptions(): SetTransactionOptions {
     };
 }
 
+// The first category is not what was bought most of the time, so the quick entry asks for it instead of guessing
+function clearGuessedCategories(knownCategoryId?: string): void {
+    if (!showQuickEntry.value) {
+        return;
+    }
+
+    if (transaction.value.expenseCategoryId !== knownCategoryId) {
+        transaction.value.expenseCategoryId = '';
+    }
+
+    if (transaction.value.incomeCategoryId !== knownCategoryId) {
+        transaction.value.incomeCategoryId = '';
+    }
+}
+
 function init(): void {
     if (!pageTypeAndMode) {
         showToast('Parameter Invalid');
@@ -1094,6 +1147,8 @@ function init(): void {
             (transaction.value as TransactionTemplate).fillFrom(template);
         }
 
+        clearGuessedCategories(fromTransaction?.categoryId || initOptions.categoryId);
+
         if (props.autoUploadPicture) {
             showTransactionPictures.value = true;
             uploadPicture(props.autoUploadPicture);
@@ -1188,6 +1243,10 @@ function save(afterAction: AfterSaveAction): void {
                 hideLoading();
                 vibrate();
 
+                if (mode.value === TransactionEditPageMode.Add) {
+                    saveCategoryUsage(savedTransaction.categoryId);
+                }
+
                 if (mode.value === TransactionEditPageMode.Add && query['noTransactionDraft'] !== 'true' && !addByTemplateId.value && !duplicateFromId.value) {
                     transactionsStore.clearTransactionDraft();
                 }
@@ -1195,6 +1254,11 @@ function save(afterAction: AfterSaveAction): void {
                 if (mode.value === TransactionEditPageMode.Add && (afterAction === AfterSaveAction.StayWithNewTransaction || afterAction === AfterSaveAction.StayWithCurrentTransaction)) {
                     showToast('You have added a new transaction');
                     updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
+
+                    if (afterAction === AfterSaveAction.StayWithNewTransaction) {
+                        clearGuessedCategories(query['categoryId']);
+                    }
+
                     clientSessionId.value = generateRandomUUID();
                 } else {
                     if (mode.value === TransactionEditPageMode.Add) {
@@ -1274,6 +1338,11 @@ function save(afterAction: AfterSaveAction): void {
     }
 }
 
+function saveQuickEntry(): void {
+    const quickAddActionType = settingsStore.appSettings.quickAddButtonActionInMobileTransactionEditPage;
+    save(quickAddActionType === TransactionQuickAddButtonActionType.SaveAndAddNewTransaction.type ? AfterSaveAction.StayWithNewTransaction : AfterSaveAction.GoBack);
+}
+
 function quickSave(): void {
     if (mode.value === TransactionEditPageMode.View) {
         return;
@@ -1330,6 +1399,7 @@ function recognizeText(text: string): void {
             openDebtPage(debtPageParams);
         } else {
             updateTransactionModelFromRecognizedResponse(response);
+            clearGuessedCategories(response.categoryId);
         }
     }).catch(error => {
         closeAllDialog();
@@ -1567,6 +1637,12 @@ function onPageBeforeOut(): void {
         transactionsStore.saveTransactionDraft(transaction.value, initAmount, query['categoryId'], query['accountId'], query['tagIds'], firstVisibleAccountId.value);
     }
 }
+
+watch(needsWholeForm, value => {
+    if (value) {
+        showQuickEntry.value = false;
+    }
+});
 
 init();
 </script>
