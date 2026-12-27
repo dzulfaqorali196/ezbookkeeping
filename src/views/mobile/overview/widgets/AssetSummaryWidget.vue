@@ -19,7 +19,7 @@
                 <small class="account-overview-info" v-if="loading">
                     <span>Total assets | Total liabilities</span>
                 </small>
-                <small class="account-overview-info account-overview-totals" v-else-if="!loading">
+                <small class="account-overview-info account-overview-totals" v-else-if="!isDebtsHidden()">
                     <span>{{ tt('Total assets') }} {{ totalAssets }}</span>
                     <span>{{ tt('Total liabilities') }} {{ totalLiabilities }}</span>
                 </small>
@@ -42,6 +42,7 @@ import {
     DEFAULT_MOBILE_OVERVIEW_WIDGET_DARK_BACKGROUND_COLOR
 } from '@/consts/color.ts';
 
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { getDisplayColor, getContrastTextColor, getContrastIconColor } from '@/lib/color.ts';
 
 const props = defineProps<{

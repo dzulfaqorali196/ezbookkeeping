@@ -1,6 +1,7 @@
 import type { Router } from 'framework7/types';
 
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 
 import HomePage from '@/views/mobile/HomePage.vue';
 import LoginPage from '@/views/mobile/LoginPage.vue';
@@ -81,6 +82,19 @@ function checkLogin({ router, resolve, reject }: { router: Router.Router, resolv
     if (!isUserUnlocked()) {
         reject();
         router.navigate('/unlock', {
+            clearPreviousHistory: true,
+            browserHistory: false
+        });
+        return;
+    }
+
+    resolve();
+}
+
+function checkDebtsVisible({ router, resolve, reject }: { router: Router.Router, resolve: () => void, reject: () => void }): void {
+    if (isDebtsHidden()) {
+        reject();
+        router.navigate('/', {
             clearPreviousHistory: true,
             browserHistory: false
         });
@@ -265,17 +279,17 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/debt',
         async: asyncResolve(DebtListPage),
-        beforeEnter: [checkLogin]
+        beforeEnter: [checkLogin, checkDebtsVisible]
     },
     {
         path: '/debt/schedule',
         async: asyncResolve(DebtSchedulePage),
-        beforeEnter: [checkLogin]
+        beforeEnter: [checkLogin, checkDebtsVisible]
     },
     {
         path: '/debt/plan',
         async: asyncResolve(DebtPlanPage),
-        beforeEnter: [checkLogin]
+        beforeEnter: [checkLogin, checkDebtsVisible]
     },
     {
         path: '/summary',
@@ -290,7 +304,7 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/debt/add',
         async: asyncResolve(DebtEditPage),
-        beforeEnter: [checkLogin]
+        beforeEnter: [checkLogin, checkDebtsVisible]
     },
     {
         path: '/settings/overview_layout',

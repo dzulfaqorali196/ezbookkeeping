@@ -26,6 +26,7 @@ import {
     getThisMonthFirstUnixTime,
     getThisMonthLastUnixTime
 } from '@/lib/datetime.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { getOwedAmount, isDebtAccount, isNewDebtCategory } from '@/lib/debt.ts';
 import { calculatePayoff, getHighestMonthlyInstallments, getSuggestedMonthlyAmount } from '@/lib/installment.ts';
 import { getPayoffMonthlyAmount } from '@/lib/payoff_setting.ts';
@@ -116,7 +117,7 @@ export function useAskPageBase() {
         const summary = await loadSummary(startTime, endTime);
         const summaryUrl = ({ 'this_period': '/summary', 'last_period': '/summary?period=previous' } as Partial<Record<AskRange, string>>)[query.range];
         const rangeName = tt(RANGE_NAMES[query.range]);
-        const categoryName = (id: string) => transactionCategoriesStore.allTransactionCategoriesMap[id]?.name ?? tt('Unknown');
+        const categoryName = (id: string) => transactionCategoriesStore.allTransactionCategoriesMap[id]?.name ?? tt(isDebtsHidden() ? 'Others' : 'Unknown');
         const categoryDetails = summary.categories.slice(0, ASK_MAX_ITEMS).map(item => ({ name: categoryName(item.id), value: getDisplayAmount(item.amount) }));
 
         if (query.intent === 'income') {
@@ -290,7 +291,7 @@ export function useAskPageBase() {
 
         const query = generated ? parseAskQuery(generated.code, categories, accounts) : null;
 
-        if (!query) {
+        if (!query || (isDebtsHidden() && ['debt', 'next_installment', 'payoff'].includes(query.intent))) {
             throw { message: 'This question cannot be answered yet' };
         }
 

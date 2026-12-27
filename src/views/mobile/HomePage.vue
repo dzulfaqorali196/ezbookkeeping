@@ -1,7 +1,10 @@
 <template>
     <f7-page ptr class="home-page glow-page" @ptr:refresh="reload" @page:afterin="onPageAfterIn" @page:beforeout="pageShown = false">
         <f7-navbar class="home-navbar">
-            <f7-nav-left class="home-title">{{ tt('global.app.title') }}</f7-nav-left>
+            <f7-nav-left class="home-title">
+                <span @pointerdown="startHold(switchDebtVisibility, SWITCH_HOLD_DURATION)" @pointerup="cancelHold" @pointerleave="cancelHold" @pointercancel="cancelHold"
+                      @contextmenu.prevent>{{ tt('global.app.title') }}</span>
+            </f7-nav-left>
             <f7-nav-right>
                 <f7-link icon-f7="gear_alt" href="/settings" :aria-label="tt('Settings')"></f7-link>
             </f7-nav-right>
@@ -21,11 +24,15 @@
             <!-- a tap opens what is used most, a longer press opens everything that can be added -->
             <f7-link id="homepage-add-button" class="link"
                      :aria-label="tt('Add Transaction')"
-                     @pointerdown="startHold" @pointerup="cancelHold" @pointerleave="cancelHold" @pointercancel="cancelHold"
+                     @pointerdown="startHold(openAddMenu, HOLD_DURATION)" @pointerup="cancelHold" @pointerleave="cancelHold" @pointercancel="cancelHold"
                      @contextmenu.prevent @click="onAddButtonClick">
                 <span class="home-add-icon"><f7-icon :f7="isTransactionFromAITextRecognitionEnabled() ? 'wand_stars' : 'plus'" aria-hidden="true"></f7-icon></span>
             </f7-link>
-            <f7-link class="link" href="/debt" :aria-label="tt('Debts')">
+            <f7-link class="link" href="/account/list" :aria-label="tt('My Accounts')" key="accounts" v-if="isDebtsHidden()">
+                <f7-icon f7="creditcard_fill" aria-hidden="true"></f7-icon>
+                <span class="tabbar-label">{{ tt('My Accounts') }}</span>
+            </f7-link>
+            <f7-link class="link" href="/debt" :aria-label="tt('Debts')" key="debts" v-else>
                 <f7-icon f7="person_2_fill" aria-hidden="true"></f7-icon>
                 <span class="tabbar-label">{{ tt('Debts') }}</span>
             </f7-link>
@@ -50,15 +57,17 @@ import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/compon
 import AddMenuSheet from '@/components/mobile/AddMenuSheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
-import { ref, computed, watch, useTemplateRef, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, nextTick, useTemplateRef, onMounted, onUnmounted } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, markScrolledPage } from '@/lib/ui/mobile.ts';
 
+import { useRootStore } from '@/stores/index.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
+import { useTransactionTagsStore } from '@/stores/transactionTag.ts';
 import { useTransactionTemplatesStore } from '@/stores/transactionTemplate.ts';
 import { useOverviewStore } from '@/stores/overview.ts';
 
@@ -85,6 +94,8 @@ import {
 } from '@/lib/overview_layout.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { isTransactionFromAITextRecognitionEnabled } from '@/lib/server_settings.ts';
+import { isDebtsHidden, setDebtsHidden, withRememberedResponses } from '@/lib/debt_privacy.ts';
+import { isEnableAnimate } from '@/lib/settings.ts';
 import { takeQuickAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import logger from '@/lib/logger.ts';
@@ -92,6 +103,8 @@ import logger from '@/lib/logger.ts';
 type AIImageRecognitionSheetType = InstanceType<typeof AIImageRecognitionSheet>;
 
 const HOLD_DURATION: number = 450;
+const SWITCH_HOLD_DURATION: number = 700;
+const SWITCH_MAX_WAIT: number = 400;
 
 const props = defineProps<{
     f7router: Router.Router;
@@ -100,9 +113,11 @@ const props = defineProps<{
 const { tt } = useI18n();
 const { showToast, vibrate } = useI18nUIComponents();
 
+const rootStore = useRootStore();
 const settingsStore = useSettingsStore();
 const accountsStore = useAccountsStore();
 const transactionCategoriesStore = useTransactionCategoriesStore();
+const transactionTagsStore = useTransactionTagsStore();
 const transactionTemplatesStore = useTransactionTemplatesStore();
 const overviewStore = useOverviewStore();
 
@@ -114,6 +129,8 @@ const showAddMenuSheet = ref<boolean>(false);
 const showAIReceiptImageRecognitionSheet = ref<boolean>(false);
 
 let holdTimer: number | undefined = undefined;
+let switching: boolean = false;
+let switchCount: number = 0;
 
 const allNormalTransactionTemplates = computed<TransactionTemplate[]>(() => transactionTemplatesStore.allVisibleNormalTemplates);
 
@@ -130,23 +147,19 @@ function init(): void {
     if (isUserLogined() && isUserUnlocked()) {
         loading.value = true;
 
-        const promises: Promise<unknown>[] = [
-            getShareCacheImageBlob(),
-            accountsStore.loadAllAccounts({ force: false }),
-            transactionCategoriesStore.loadAllCategories({ force: false }),
-            transactionTemplatesStore.loadAllNormalTemplates({ force: false }),
-            ...reloadOverviewData(false)
-        ];
+        const currentSwitchCount = switchCount;
+        const sharedImage = getShareCacheImageBlob();
 
-        Promise.all(promises).then(responses => {
-            if (responses[0] && responses[0] instanceof Blob) {
-                aiImageRecognitionSheet.value?.loadImage(responses[0]);
-                showAIReceiptImageRecognitionSheet.value = true;
+        Promise.all([sharedImage, ...loadPageData()]).then(() => {
+            loading.value = false;
+            openSharedImageOrQuickAction(sharedImage);
+        }).catch(error => {
+            // The page is already loaded again when the view was changed in the meantime
+            if (currentSwitchCount !== switchCount) {
+                openSharedImageOrQuickAction(sharedImage);
+                return;
             }
 
-            loading.value = false;
-            runQuickAction();
-        }).catch(error => {
             loading.value = false;
 
             if (!error.processed) {
@@ -154,6 +167,28 @@ function init(): void {
             }
         });
     }
+}
+
+function openSharedImageOrQuickAction(sharedImage: Promise<Blob | undefined>): void {
+    sharedImage.then(image => {
+        if (image) {
+            aiImageRecognitionSheet.value?.loadImage(image);
+            showAIReceiptImageRecognitionSheet.value = true;
+        }
+
+        runQuickAction();
+    });
+}
+
+function loadPageData(): Promise<unknown>[] {
+    return [
+        accountsStore.loadAllAccounts({ force: false }),
+        transactionCategoriesStore.loadAllCategories({ force: false }),
+        // Debts can also be marked with tags, which have to be known before debts are hidden
+        transactionTagsStore.loadAllTags({ force: false }),
+        transactionTemplatesStore.loadAllNormalTemplates({ force: false }),
+        ...reloadOverviewData(false)
+    ];
 }
 
 function reload(done?: () => void): void {
@@ -255,7 +290,7 @@ function runQuickAction(): void {
     } else if (action === 'receipt') {
         showAIReceiptImageRecognitionSheet.value = true;
     } else if (action === 'pay') {
-        props.f7router.navigate('/debt/add?action=pay');
+        props.f7router.navigate(isDebtsHidden() ? '/transaction/add' : '/debt/add?action=pay');
     }
 }
 
@@ -267,13 +302,62 @@ function addTransaction(): void {
     }
 }
 
-function startHold(): void {
+function startHold(action: () => void, duration: number): void {
     window.clearTimeout(holdTimer);
     holdTimer = window.setTimeout(() => {
         ignoreClickOfRelease();
         vibrate();
-        showAddMenuSheet.value = true;
-    }, HOLD_DURATION);
+        action();
+    }, duration);
+}
+
+function openAddMenu(): void {
+    showAddMenuSheet.value = true;
+}
+
+async function changeDebtVisibility(): Promise<void> {
+    loading.value = true;
+    switchCount++;
+    setDebtsHidden(!isDebtsHidden());
+    rootStore.resetFinancialData();
+
+    const loaded = withRememberedResponses(() => Promise.allSettled(loadPageData())).then(() => {
+        loading.value = false;
+        // The last responses may be old, for example when the app was just opened again
+        return Promise.allSettled([
+            accountsStore.loadAllAccounts({ force: true }),
+            transactionCategoriesStore.loadAllCategories({ force: true }),
+            ...reloadOverviewData(true)
+        ]);
+    });
+    const shown = new Promise<void>(resolve => {
+        const stopWatching = watch(loading, () => {
+            stopWatching();
+            resolve();
+        });
+    });
+
+    loaded.catch(error => logger.warn('failed to reload the page after the view was changed', error));
+    await Promise.race([shown, new Promise(resolve => window.setTimeout(resolve, SWITCH_MAX_WAIT))]);
+    await nextTick();
+}
+
+// The screen fades from one view to the other, nothing tells that there are two of them
+function switchDebtVisibility(): void {
+    if (switching) {
+        return;
+    }
+
+    switching = true;
+
+    if (!document.startViewTransition || !isEnableAnimate() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        changeDebtVisibility().finally(() => switching = false);
+        return;
+    }
+
+    const transition = document.startViewTransition(changeDebtVisibility);
+    transition.ready.catch(error => logger.debug('the view is changed without a transition', error));
+    transition.updateCallbackDone.catch(error => logger.error('failed to change the view', error)).finally(() => switching = false);
 }
 
 function cancelHold(): void {
@@ -500,6 +584,18 @@ init();
     font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.02em;
+}
+
+.home-navbar .home-title > span {
+    padding: 8px 12px 8px 0;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 260ms;
 }
 
 .tabbar.main-tabbar .link {

@@ -17,6 +17,7 @@ import { BudgetPlanAssistantType } from '@/models/large_language_model.ts';
 
 import { isEquals } from '@/lib/common.ts';
 import { getFirstVisibleCategoryId } from '@/lib/category.ts';
+import { hasHiddenSubCategories } from '@/lib/debt_privacy.ts';
 import services, { type ApiResponsePromise } from '@/lib/services.ts';
 import logger from '@/lib/logger.ts';
 
@@ -592,6 +593,10 @@ export const useTransactionCategoriesStore = defineStore('transactionCategories'
     }
 
     function deleteCategory({ category, beforeResolve }: { category: TransactionCategory, beforeResolve?: BeforeResolveFunction }): Promise<boolean> {
+        if (hasHiddenSubCategories(category.id)) {
+            return Promise.reject({ message: 'Unable to delete this category' });
+        }
+
         return new Promise((resolve, reject) => {
             services.deleteTransactionCategory({
                 id: category.id

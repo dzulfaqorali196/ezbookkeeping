@@ -49,6 +49,7 @@ import '@vuepic/vue-datepicker/dist/main.css';
 
 import { getI18nOptions } from '@/locales/helpers.ts';
 
+import { enableDebtPrivacy } from '@/lib/debt_privacy.ts';
 import { saveQuickActionFromUrl } from '@/lib/quick_action.ts';
 
 import PinCodeInput from '@/components/common/PinCodeInput.vue';
@@ -140,6 +141,7 @@ Framework7.use([
     Framework7Vue
 ]);
 
+enableDebtPrivacy();
 saveQuickActionFromUrl();
 
 const app = createApp(App);

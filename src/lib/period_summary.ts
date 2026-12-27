@@ -7,6 +7,7 @@ import type { TransactionInfoResponse } from '@/models/transaction.ts';
 
 import { BIG_DECIMAL_ZERO } from './numeral.ts';
 import { isDebtAccount, isNewDebtCategory } from './debt.ts';
+import { getHiddenAccountCurrency } from './debt_privacy.ts';
 
 export interface PeriodSummary {
     readonly income: BigDecimal;
@@ -34,11 +35,13 @@ export function summarizeTransactions(transactions: TransactionInfoResponse[], a
         const sourceAccount = allAccountsMap[transaction.sourceAccountId];
 
         // The first balance of an account is neither income nor expense
-        if (!sourceAccount || transaction.type === TransactionType.ModifyBalance) {
+        const currency = sourceAccount?.currency ?? getHiddenAccountCurrency(transaction.sourceAccountId);
+
+        if (!currency || transaction.type === TransactionType.ModifyBalance) {
             continue;
         }
 
-        const amount = convert(transaction.sourceAmount, sourceAccount.currency);
+        const amount = convert(transaction.sourceAmount, currency);
 
         if (!amount) {
             incomplete = true;

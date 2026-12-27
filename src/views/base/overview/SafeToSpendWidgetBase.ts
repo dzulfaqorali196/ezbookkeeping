@@ -18,6 +18,7 @@ import type { TransactionStatisticResponseItem } from '@/models/transaction.ts';
 import type { TransactionCategory } from '@/models/transaction_category.ts';
 
 import { BIG_DECIMAL_ZERO, parseBigDecimal } from '@/lib/numeral.ts';
+import { getHiddenAccountCurrency, getHiddenExpenseCategories } from '@/lib/debt_privacy.ts';
 import { getCurrencyFraction } from '@/lib/currency.ts';
 import { parseSafeToSpendDate, calculateSafeToSpend } from '@/lib/safe_to_spend.ts';
 
@@ -75,6 +76,13 @@ export function useSafeToSpendWidgetBase(props: CommonSafeToSpendWidgetProps) {
 
             for (const category of primaryCategory.subCategories ?? []) {
                 categories.push({ id: category.id, comment: category.comment, primary: false, hidden: primaryCategory.hidden || category.hidden });
+            }
+        }
+
+        // The amount which is safe to spend stays the same when debts are hidden
+        for (const category of getHiddenExpenseCategories()) {
+            if (!categoriesStore.allTransactionCategoriesMap[category.id]) {
+                categories.push({ id: category.id, comment: category.comment, primary: category.parentId === '0', hidden: category.hidden });
             }
         }
 
@@ -168,18 +176,18 @@ export function useSafeToSpendWidgetBase(props: CommonSafeToSpendWidgetProps) {
         let hasIncompleteAmount: boolean = false;
 
         for (const item of items) {
-            const account = accountsStore.allAccountsMap[item.accountId];
-            const category = categoriesStore.allTransactionCategoriesMap[item.categoryId];
+            const currency = accountsStore.allAccountsMap[item.accountId]?.currency ?? getHiddenAccountCurrency(item.accountId);
+            const category = categoriesStore.allTransactionCategoriesMap[item.categoryId] ?? getHiddenExpenseCategories().find(hiddenCategory => hiddenCategory.id === item.categoryId);
 
             // Transfers use transfer categories, so they are not counted as expenses
-            if (!account || !category || category.type !== CategoryType.Expense) {
+            if (!currency || !category || category.type !== CategoryType.Expense) {
                 continue;
             }
 
             let amount = parseBigDecimal(item.amount);
 
-            if (account.currency !== defaultCurrency.value) {
-                const exchangedAmount = exchangeRatesStore.getExchangedAmount(amount, account.currency, defaultCurrency.value);
+            if (currency !== defaultCurrency.value) {
+                const exchangedAmount = exchangeRatesStore.getExchangedAmount(amount, currency, defaultCurrency.value);
 
                 if (!exchangedAmount) {
                     hasIncompleteAmount = true;

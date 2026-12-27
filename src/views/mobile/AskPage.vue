@@ -28,18 +28,20 @@
 
         <f7-block-title>{{ tt('You can ask') }}</f7-block-title>
         <div class="ask-examples padding-horizontal">
-            <f7-button small tonal round :class="{ 'disabled': asking }" :key="example" :text="tt(example)" v-for="example in EXAMPLES" @click="askExample(example)"></f7-button>
+            <f7-button small tonal round :class="{ 'disabled': asking }" :key="example" :text="tt(example)" v-for="example in examples" @click="askExample(example)"></f7-button>
         </div>
     </f7-page>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, showLoading, hideLoading } from '@/lib/ui/mobile.ts';
 import { useAskPageBase } from '@/views/base/AskPageBase.ts';
+
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 
 const EXAMPLES: string[] = [
     'How much did I spend this week?',
@@ -49,6 +51,7 @@ const EXAMPLES: string[] = [
     'When will I be debt-free?',
     'What do I spend the most on?'
 ];
+const DEBT_EXAMPLES: string[] = ['When is my next installment?', 'When will I be debt-free?'];
 
 const props = defineProps<{
     f7route: Router.Route;
@@ -60,6 +63,8 @@ const { answer, ask } = useAskPageBase();
 
 const question = ref<string>(props.f7route.query['text'] || '');
 const asking = ref<boolean>(false);
+
+const examples = computed<string[]>(() => isDebtsHidden() ? EXAMPLES.filter(example => !DEBT_EXAMPLES.includes(example)) : EXAMPLES);
 
 function submit(): void {
     const text = question.value.trim();

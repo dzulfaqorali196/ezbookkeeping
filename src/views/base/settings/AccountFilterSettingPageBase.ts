@@ -9,6 +9,7 @@ import { useOverviewStore } from '@/stores/overview.ts';
 import { keys, keysIfValueEquals, values } from '@/core/base.ts';
 import type { Account, CategorizedAccount } from '@/models/account.ts';
 
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import {
     filterCategorizedAccounts,
     selectAccountOrSubAccounts,
@@ -83,11 +84,14 @@ export function useAccountFilterSettingPageBase(type: AccountFilterType, disable
         return false;
     });
 
+    let unknownSelectedIds: string[] = [];
+
     function isAccountChecked(account: Account, filterAccountIds: Record<string, boolean>): boolean {
         return !filterAccountIds[account.id];
     }
 
     function loadFilterAccountIds(selectedAccountIds?: string[]): boolean {
+        unknownSelectedIds = isDebtsHidden() ? (selectedAccountIds ?? []).filter(id => !accountsStore.allAccountsMap[id]) : [];
         const allAccountIds: Record<string, boolean> = {};
 
         for (const account of values(accountsStore.allAccountsMap)) {
@@ -155,6 +159,11 @@ export function useAccountFilterSettingPageBase(type: AccountFilterType, disable
             const account = accountsStore.allAccountsMap[accountId];
 
             if (!account) {
+                // The choice for a debt is kept, although it cannot be seen now
+                if (isDebtsHidden() && filterAccountIds.value[accountId]) {
+                    filteredAccountIds[accountId] = true;
+                }
+
                 continue;
             }
 
@@ -196,7 +205,7 @@ export function useAccountFilterSettingPageBase(type: AccountFilterType, disable
             settingsStore.setTotalAmountExcludeAccountIds(filteredAccountIds);
         }
 
-        return [changed, selectedAccountIds];
+        return [changed, [...selectedAccountIds, ...unknownSelectedIds]];
     }
 
     return {

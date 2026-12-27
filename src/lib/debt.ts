@@ -11,6 +11,7 @@ import type { TransactionTemplate } from '@/models/transaction_template.ts';
 
 import { values } from '@/core/base.ts';
 import { parseBigDecimal } from './numeral.ts';
+import { getHiddenNewDebtCategoryIds } from './debt_privacy.ts';
 
 // The categories which are created for debts are recognized by their description, so the user can rename them
 export const NEW_DEBT_CATEGORY_MARK: string = 'tipe=hutang';
@@ -35,7 +36,7 @@ export function isNewDebtCategory(category: TransactionCategory | undefined | nu
 
 // New debts are saved as expenses of the debt account, but nothing has been spent, so they are left out of the expenses
 export function getNewDebtCategoryIds(allCategoriesMap: Record<string, TransactionCategory>): string[] {
-    return [...values(allCategoriesMap)].filter(category => isNewDebtCategory(category)).map(category => category.id);
+    return [...new Set([...[...values(allCategoriesMap)].filter(category => isNewDebtCategory(category)).map(category => category.id), ...getHiddenNewDebtCategoryIds()])];
 }
 
 export function findMarkedCategory(categories: TransactionCategory[] | undefined, mark: string): TransactionCategory | undefined {

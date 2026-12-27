@@ -1,6 +1,7 @@
 import { DateRange } from '@/core/datetime.ts';
 import { ChartDataType, ChartDateAggregationType, StatisticsAnalysisType } from '@/core/statistics.ts';
 import type { Account } from '@/models/account.ts';
+import { isDebtsHidden } from './debt_privacy.ts';
 
 // The menus only offer what is used often, everything else can be reached with the custom choice of the menu
 
@@ -27,8 +28,12 @@ export function getEssentialItems<T extends { readonly type: number }>(items: T[
     return items.filter(item => essentialTypes.includes(item.type) || item.type === selectedType);
 }
 
+export function getVisibleChartDataTypes(dataTypes: ChartDataType[]): ChartDataType[] {
+    return isDebtsHidden() ? dataTypes.filter(dataType => dataType !== ChartDataType.AccountTotalLiabilities && dataType !== ChartDataType.TotalLiabilitiesByCurrency) : dataTypes;
+}
+
 export function getEssentialChartDataTypes(analysisType: StatisticsAnalysisType, selectedType: number | null | undefined): ChartDataType[] {
-    return getEssentialItems(ChartDataType.values(analysisType), (CHART_DATA_TYPES[analysisType] ?? []).map(dataType => dataType.type), selectedType);
+    return getEssentialItems(getVisibleChartDataTypes(ChartDataType.values(analysisType)), (CHART_DATA_TYPES[analysisType] ?? []).map(dataType => dataType.type), selectedType);
 }
 
 // Debts have a page of their own, and accounts without money are rarely looked for

@@ -12,6 +12,7 @@ import { AMOUNT_FACTOR } from '@/consts/numeral.ts';
 import { BIG_DECIMAL_ZERO, parseBigDecimal } from '@/lib/numeral.ts';
 import { getSafeToSpendBudgetDays, parseSafeToSpendDate } from '@/lib/safe_to_spend.ts';
 import { isNewDebtCategory } from '@/lib/debt.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import {
     type BudgetPlan,
     type BudgetPlanScope,
@@ -51,7 +52,12 @@ export function useBudgetPageBase(startDay: number, firstBalanceDate: string) {
     const planScope = ref<BudgetPlanScope>('period');
     const savedComments = ref<Record<string, string>>(loadSavedComments());
 
-    const canUndo = computed<boolean>(() => Object.keys(savedComments.value).some(id => !!categoriesStore.allTransactionCategoriesMap[id]));
+    const canUndo = computed<boolean>(() => {
+        const ids = Object.keys(savedComments.value);
+        const exists = (id: string) => !!categoriesStore.allTransactionCategoriesMap[id];
+        // Restoring only one of two categories would change the total budget
+        return ids.some(exists) && (!isDebtsHidden() || ids.every(exists));
+    });
 
     const context = computed<BudgetPlanContext | null>(() => statistics.value ? {
         period: statistics.value.period,

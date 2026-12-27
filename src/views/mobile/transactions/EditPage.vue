@@ -596,6 +596,7 @@ import { generateRandomUUID } from '@/lib/misc.ts';
 import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName, transactionTypeToCategoryType } from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
 import { getDebtPageParams, isDebtAccount } from '@/lib/debt.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { saveCategoryUsage } from '@/lib/quick_entry.ts';
 import { isQuestion } from '@/lib/ask.ts';
 import {
@@ -1129,7 +1130,7 @@ function init(): void {
                 if (fromTransaction) {
                     addByTemplateId.value = fromTransaction.id;
                 }
-            } else if (query['noTransactionDraft'] !== 'true' && (settingsStore.appSettings.autoSaveTransactionDraft === 'enabled' || settingsStore.appSettings.autoSaveTransactionDraft === 'confirmation') && transactionsStore.transactionDraft && (!initOptions.type || initOptions.type === transactionsStore.transactionDraft.type)) {
+            } else if (query['noTransactionDraft'] !== 'true' && (settingsStore.appSettings.autoSaveTransactionDraft === 'enabled' || settingsStore.appSettings.autoSaveTransactionDraft === 'confirmation') && transactionsStore.transactionDraft && !isDebtsHidden() && (!initOptions.type || initOptions.type === transactionsStore.transactionDraft.type)) {
                 fromTransaction = Transaction.ofDraft(transactionsStore.transactionDraft);
             }
         } else if (pageTypeAndMode.type === TransactionEditPageType.Template && responses[4] instanceof TransactionTemplate) {
@@ -1267,7 +1268,7 @@ function save(afterAction: AfterSaveAction): void {
                     saveCategoryUsage(savedTransaction.categoryId);
                 }
 
-                if (mode.value === TransactionEditPageMode.Add && query['noTransactionDraft'] !== 'true' && !addByTemplateId.value && !duplicateFromId.value) {
+                if (mode.value === TransactionEditPageMode.Add && query['noTransactionDraft'] !== 'true' && !addByTemplateId.value && !duplicateFromId.value && !isDebtsHidden()) {
                     transactionsStore.clearTransactionDraft();
                 }
 
@@ -1640,7 +1641,7 @@ function onPageAfterIn(): void {
 function onPageBeforeOut(): void {
     pageLeft = true;
 
-    if (submitted.value || pageTypeAndMode?.type !== TransactionEditPageType.Transaction || mode.value !== TransactionEditPageMode.Add || query['noTransactionDraft'] === 'true' || addByTemplateId.value || duplicateFromId.value) {
+    if (submitted.value || pageTypeAndMode?.type !== TransactionEditPageType.Transaction || mode.value !== TransactionEditPageMode.Add || query['noTransactionDraft'] === 'true' || addByTemplateId.value || duplicateFromId.value || isDebtsHidden()) {
         return;
     }
 

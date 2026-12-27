@@ -415,6 +415,7 @@
                 link="#"
                 class="item-wrap-after-text"
                 popover-open=".account-list-default-credit-card-amount-popover-menu"
+                v-if="!isDebtsHidden()"
             >
                 <template #after-title>
                     <div class="item-actual-title">
@@ -518,6 +519,7 @@ import { TransactionAmountType, TransactionQuickSaveButtonStyle } from '@/core/t
 import { DEFAULT_RECONCILIATION_STATEMENT_DATE_RANGE_IN_MOBILE } from '@/core/statistics.ts';
 
 import { findNameByValue, findDisplayNameByType } from '@/lib/common.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { isDefaultMobileOverviewLayout, parseMobileOverviewLayout } from '@/lib/overview_layout.ts';
 
 const {

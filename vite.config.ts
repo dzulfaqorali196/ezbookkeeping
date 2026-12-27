@@ -188,7 +188,7 @@ export default defineConfig(() => {
                     shortcuts: [
                         { name: 'Ketik catatan', short_name: 'Ketik', url: './mobile?quick=text#/', icons: [{ src: 'img/difi-192.png', sizes: '192x192', type: 'image/png' }] },
                         { name: 'Foto struk', short_name: 'Struk', url: './mobile?quick=receipt#/', icons: [{ src: 'img/difi-192.png', sizes: '192x192', type: 'image/png' }] },
-                        { name: 'Bayar hutang', short_name: 'Bayar', url: './mobile?quick=pay#/', icons: [{ src: 'img/difi-192.png', sizes: '192x192', type: 'image/png' }] }
+                        { name: 'Bayar tagihan', short_name: 'Bayar', url: './mobile?quick=pay#/', icons: [{ src: 'img/difi-192.png', sizes: '192x192', type: 'image/png' }] }
                     ],
                     share_target: {
                         action: './__share__image__',

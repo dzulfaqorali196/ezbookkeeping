@@ -302,6 +302,8 @@ import {
 } from '@/lib/settings.ts';
 
 import { isLanguagePreviewEnabled } from '@/lib/server_settings.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
+import { getVisibleChartDataTypes } from '@/lib/essential_filter.ts';
 
 import services from '@/lib/services.ts';
 import logger from '@/lib/logger.ts';
@@ -1671,6 +1673,10 @@ export function useI18n() {
         const allCategories = AccountCategory.values(customAccountCategoryOrder);
 
         for (const accountCategory of allCategories) {
+            if (accountCategory.isLiability && isDebtsHidden()) {
+                continue;
+            }
+
             ret.push({
                 type: accountCategory.type,
                 displayName: t(accountCategory.name),
@@ -3075,7 +3081,7 @@ function parse(row, index) {
         getAllCategoricalChartTypes: (withDesktopOnlyChart?: boolean) => getLocalizedDisplayNameAndType(CategoricalChartType.values(!!withDesktopOnlyChart)),
         getAllTrendChartTypes: () => getLocalizedDisplayNameAndType(TrendChartType.values()),
         getAllAccountBalanceTrendChartTypes: () => getLocalizedDisplayNameAndType(AccountBalanceTrendChartType.values()),
-        getAllStatisticsChartDataTypes: (analysisType: StatisticsAnalysisType, withDesktopOnlyChart?: boolean) => getLocalizedDisplayNameAndType(ChartDataType.values(analysisType, withDesktopOnlyChart)),
+        getAllStatisticsChartDataTypes: (analysisType: StatisticsAnalysisType, withDesktopOnlyChart?: boolean) => getLocalizedDisplayNameAndType(getVisibleChartDataTypes(ChartDataType.values(analysisType, withDesktopOnlyChart))),
         getAllStatisticsSortingTypes: (useAlternativeName?: boolean) => getLocalizedDisplayNameAndType(ChartSortingType.values(), useAlternativeName),
         getAllStatisticsDateAggregationTypes: (analysisType: StatisticsAnalysisType, includeBillingCycle: boolean) => getLocalizedChartDateAggregationTypeAndDisplayName(analysisType, true, includeBillingCycle),
         getAllStatisticsDateAggregationTypesWithShortName: (analysisType: StatisticsAnalysisType, includeBillingCycle: boolean) => getLocalizedChartDateAggregationTypeAndDisplayName(analysisType, false, includeBillingCycle),

@@ -40,6 +40,7 @@ import {
     clearCurrentSessionToken,
     clearCurrentTokenAndUserInfo
 } from '@/lib/userstate.ts';
+import { forgetResponses } from '@/lib/debt_privacy.ts';
 import services, { type ApiResponsePromise } from '@/lib/services.ts';
 import logger from '@/lib/logger.ts';
 
@@ -61,15 +62,7 @@ export const useRootStore = defineStore('root', () => {
 
     const currentNotification = ref<string | null>(null);
 
-    function resetAllStates(resetUserInfoAndSettings: boolean): void {
-        if (resetUserInfoAndSettings) {
-            exchangeRatesStore.resetLatestExchangeRates();
-        }
-
-        setNotificationContent(null);
-
-        importPresetsStore.resetImportPresets();
-        userCustomIconsStore.resetCustomIcons();
+    function resetFinancialData(): void {
         explorersStore.resetTransactionExplorers();
         statisticsStore.resetTransactionStatistics();
         overviewStore.resetTransactionOverview();
@@ -78,6 +71,19 @@ export const useRootStore = defineStore('root', () => {
         transactionCategoriesStore.resetTransactionCategories();
         transactionTemplatesStore.resetNormalTransactionTemplates();
         accountsStore.resetAccounts();
+    }
+
+    function resetAllStates(resetUserInfoAndSettings: boolean): void {
+        if (resetUserInfoAndSettings) {
+            exchangeRatesStore.resetLatestExchangeRates();
+        }
+
+        setNotificationContent(null);
+        forgetResponses();
+
+        importPresetsStore.resetImportPresets();
+        userCustomIconsStore.resetCustomIcons();
+        resetFinancialData();
         tokensStore.resetMapProxyToken();
 
         if (resetUserInfoAndSettings) {
@@ -663,6 +669,7 @@ export const useRootStore = defineStore('root', () => {
         authorizeOAuth2,
         register,
         lock,
+        resetFinancialData,
         logout,
         forceLogout,
         verifyEmail,

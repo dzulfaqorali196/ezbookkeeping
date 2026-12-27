@@ -19,8 +19,8 @@
             <f7-list strong inset dividers class="summary-list" :class="{ 'disabled': loading }">
                 <f7-list-item :title="tt('Income')"><template #after><b class="text-income">{{ getDisplayAmount(summary.income, summary.incomplete) }}</b></template></f7-list-item>
                 <f7-list-item :title="tt('Expense')" :footer="expenseChange"><template #after><b class="text-expense">{{ getDisplayAmount(summary.expense, summary.incomplete) }}</b></template></f7-list-item>
-                <f7-list-item :title="tt('Paid for debts')" :footer="summary.debtAdded.isPositive() ? tt('format.misc.newDebts', { amount: getDisplayAmount(summary.debtAdded) }) : ''"><template #after><b>{{ getDisplayAmount(summary.debtPaid) }}</b></template></f7-list-item>
-                <f7-list-item :title="tt(summary.moneyChange.isNegative() ? 'Your money went down' : 'Your money went up')"><template #after><b>{{ getDisplayAmount(summary.moneyChange.isNegative() ? summary.moneyChange.negate() : summary.moneyChange, summary.incomplete) }}</b></template></f7-list-item>
+                <f7-list-item v-if="!isDebtsHidden()" :title="tt('Paid for debts')" :footer="summary.debtAdded.isPositive() ? tt('format.misc.newDebts', { amount: getDisplayAmount(summary.debtAdded) }) : ''"><template #after><b>{{ getDisplayAmount(summary.debtPaid) }}</b></template></f7-list-item>
+                <f7-list-item v-if="!isDebtsHidden()" :title="tt(summary.moneyChange.isNegative() ? 'Your money went down' : 'Your money went up')"><template #after><b>{{ getDisplayAmount(summary.moneyChange.isNegative() ? summary.moneyChange.negate() : summary.moneyChange, summary.incomplete) }}</b></template></f7-list-item>
             </f7-list>
 
             <template v-if="topCategories.length">
@@ -36,8 +36,8 @@
                 </f7-list>
             </template>
 
-            <f7-block-title>{{ tt('Debts') }}</f7-block-title>
-            <f7-list strong inset dividers class="summary-list">
+            <f7-block-title v-if="!isDebtsHidden()">{{ tt('Debts') }}</f7-block-title>
+            <f7-list strong inset dividers class="summary-list" v-if="!isDebtsHidden()">
                 <f7-list-item :title="tt('Total Debt')" :after="displayTotalDebt" link="/debt"></f7-list-item>
                 <f7-list-item :title="tt('Payoff Plan')" link="/debt/plan"></f7-list-item>
             </f7-list>
@@ -60,6 +60,7 @@ import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import type { SafeToSpendPeriod } from '@/core/safe_to_spend.ts';
 
 import { getPeriodBudgetAmount } from '@/lib/budget_plan.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { getSafeToSpendBudgetDays, parseSafeToSpendDate } from '@/lib/safe_to_spend.ts';
 import type { PeriodSummary } from '@/lib/period_summary.ts';
 
@@ -112,7 +113,7 @@ const topCategories = computed(() => {
 
         return {
             id: item.id,
-            name: category?.name ?? tt('Unknown'),
+            name: category?.name ?? tt(isDebtsHidden() ? 'Others' : 'Unknown'),
             amount: getDisplayAmount(item.amount),
             percent: visible && highest > 0 ? amount / highest * 100 : 0,
             over: visible && budget > 0 && amount > budget ? tt('format.misc.amountOverBudget', { amount: getDisplayAmount(amount - budget) }) : ''

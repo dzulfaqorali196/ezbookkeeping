@@ -229,6 +229,7 @@ import {
     getCurrentUnixTime
 } from './datetime.ts';
 import { getBasePath } from './web.ts';
+import { ACCOUNTS_URL, CATEGORIES_URL, TAGS_URL, hideDebtsInResponse, replayResponse } from './debt_privacy.ts';
 import logger from './logger.ts';
 
 interface ApiRequestConfig extends AxiosRequestConfig {
@@ -249,6 +250,8 @@ const cancelableRequests: Record<string, boolean> = {};
 axios.defaults.baseURL = getBasePath() + BASE_API_URL_PATH;
 axios.defaults.timeout = DEFAULT_API_TIMEOUT;
 axios.interceptors.request.use((config: ApiRequestConfig) => {
+    replayResponse(config);
+
     const token = getCurrentToken();
 
     if (token && !config.noAuth) {
@@ -282,13 +285,14 @@ axios.interceptors.request.use((config: ApiRequestConfig) => {
     return Promise.reject(error);
 });
 
-axios.interceptors.response.use(response => {
+axios.interceptors.response.use(async response => {
     if ('cancelableUuid' in response.config && response.config.cancelableUuid && cancelableRequests[response.config.cancelableUuid as string]) {
         logger.debug('Response canceled by user request, url: ' + response.config.url + ', cancelableUuid: ' + response.config.cancelableUuid);
         delete cancelableRequests[response.config.cancelableUuid as string];
         return Promise.reject({ canceled: true });
     }
 
+    response.data = await hideDebtsInResponse(response.config, response.data, url => axios.get(url));
     return response;
 }, error => {
     if (error.response && 'cancelableUuid' in error.response.config && error.response.config.cancelableUuid && cancelableRequests[error.response.config.cancelableUuid]) {
@@ -539,7 +543,7 @@ export default {
         } as ApiRequestConfig);
     },
     getAllAccounts: ({ visibleOnly }: { visibleOnly: boolean }): ApiResponsePromise<AccountInfoResponse[]> => {
-        return axios.get<ApiResponse<AccountInfoResponse[]>>('v1/accounts/list.json?visible_only=' + visibleOnly);
+        return axios.get<ApiResponse<AccountInfoResponse[]>>(visibleOnly ? 'v1/accounts/list.json?visible_only=true' : ACCOUNTS_URL);
     },
     getAccount: ({ id }: { id: string }): ApiResponsePromise<AccountInfoResponse> => {
         return axios.get<ApiResponse<AccountInfoResponse>>('v1/accounts/get.json?id=' + id);
@@ -820,7 +824,7 @@ export default {
         return axios.post<ApiResponse<boolean>>('v1/transaction/pictures/remove_unused.json', req);
     },
     getAllTransactionCategories: (): ApiResponsePromise<Record<number, TransactionCategoryInfoResponse[]>> => {
-        return axios.get<ApiResponse<Record<number, TransactionCategoryInfoResponse[]>>>('v1/transaction/categories/list.json');
+        return axios.get<ApiResponse<Record<number, TransactionCategoryInfoResponse[]>>>(CATEGORIES_URL);
     },
     getTransactionCategory: ({ id }: { id: string }): ApiResponsePromise<TransactionCategoryInfoResponse> => {
         return axios.get<ApiResponse<TransactionCategoryInfoResponse>>('v1/transaction/categories/get.json?id=' + id);
@@ -862,7 +866,7 @@ export default {
         return axios.post<ApiResponse<boolean>>('v1/transaction/tags/groups/delete.json', req);
     },
     getAllTransactionTags: (): ApiResponsePromise<TransactionTagInfoResponse[]> => {
-        return axios.get<ApiResponse<TransactionTagInfoResponse[]>>('v1/transaction/tags/list.json');
+        return axios.get<ApiResponse<TransactionTagInfoResponse[]>>(TAGS_URL);
     },
     getTransactionTag: ({ id }: { id: string }): ApiResponsePromise<TransactionTagInfoResponse> => {
         return axios.get<ApiResponse<TransactionTagInfoResponse>>('v1/transaction/tags/get.json?id=' + id);

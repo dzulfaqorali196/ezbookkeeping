@@ -97,7 +97,7 @@
                                 <f7-list-item>
                                     <template #title>
                                         <small>YYYY-MM</small>
-                                        <small class="transaction-amount-statistics" v-if="showTotalAmountInTransactionListPage">
+                                        <small class="transaction-amount-statistics" v-if="showTotals">
                                             <span>0.00 USD</span>
                                             <span>0.00 USD</span>
                                         </small>
@@ -198,7 +198,7 @@
                                     <small>
                                         <span>{{ getDisplayLongYearMonth(transactionMonthList) }}</span>
                                     </small>
-                                    <small class="transaction-amount-statistics" v-if="showTotalAmountInTransactionListPage && hasMonthTotalAmount(transactionMonthList)">
+                                    <small class="transaction-amount-statistics" v-if="showTotals && hasMonthTotalAmount(transactionMonthList)">
                                         <span class="text-income">
                                             {{ getDisplayMonthTotalAmount(transactionMonthList, '+')?.income }}
                                         </span>
@@ -632,6 +632,7 @@ import {
     isNumber,
     objectFieldWithValueToArrayItem
 } from '@/lib/common.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { BIG_DECIMAL_ZERO } from '@/lib/numeral.ts';
 import {
     getCurrentUnixTime,
@@ -815,6 +816,8 @@ const noTransaction = computed<boolean>(() => {
     }
 });
 
+// Transactions of debts are missing in the list, so its totals would not match the other pages
+const showTotals = computed<boolean>(() => showTotalAmountInTransactionListPage.value && !isDebtsHidden());
 const hasMoreTransaction = computed<boolean>(() => transactionsStore.hasMoreTransaction);
 
 function getTransactionMonthTitleDomId(yearMonth: TextualYearMonth): string {

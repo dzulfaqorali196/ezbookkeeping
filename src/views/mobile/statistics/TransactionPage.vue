@@ -433,7 +433,7 @@ import {
     getDateRangeByDateType
 } from '@/lib/datetime.ts';
 import { getIconType } from '@/lib/icon.ts';
-import { STATISTICS_AGGREGATION_TYPES, STATISTICS_DATE_TYPES, getEssentialChartDataTypes, getEssentialItems } from '@/lib/essential_filter.ts';
+import { STATISTICS_AGGREGATION_TYPES, STATISTICS_DATE_TYPES, getEssentialChartDataTypes, getEssentialItems, getVisibleChartDataTypes } from '@/lib/essential_filter.ts';
 import { scrollToSelectedItem } from '@/lib/ui/common.ts';
 import { type Framework7Dom, useI18nUIComponents } from '@/lib/ui/mobile.ts';
 
@@ -534,7 +534,7 @@ function getTransactionItemLinkUrl(itemId: string, dateRange?: TimeRangeAndDateT
 }
 
 function getChartDataTypes(type: StatisticsAnalysisType): ChartDataType[] {
-    return showAllChartDataTypes.value ? ChartDataType.values(type) : getEssentialChartDataTypes(type, analysisType.value === type ? query.value.chartDataType : undefined);
+    return showAllChartDataTypes.value ? getVisibleChartDataTypes(ChartDataType.values(type)) : getEssentialChartDataTypes(type, analysisType.value === type ? query.value.chartDataType : undefined);
 }
 
 function init(): void {

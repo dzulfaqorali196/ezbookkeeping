@@ -99,7 +99,7 @@
                             </ItemIcon>
                             <div class="nested-list-item-title">
                                 <span>{{ account.name }}</span>
-                                <div class="item-footer" v-if="getCommentWithoutInstallments(account.comment)">{{ getCommentWithoutInstallments(account.comment) }}</div>
+                                <div class="item-footer" v-if="getDisplayComment(account)">{{ getDisplayComment(account) }}</div>
                             </div>
                             <div class="nested-list-item-after" v-if="account.type === AccountType.MultiSubAccounts.type">
                                 <span>{{ accountBalanceOrAvailableCredit(account, undefined, showAvailableCreditForCreditCard, showAccountBalance) }}</span>
@@ -110,7 +110,7 @@
                                 <f7-list-item class="no-sortable nested-list-item-child"
                                               :class="{ 'actual-first-child': subAccount.id === firstShowingIds.subAccounts[account.id], 'actual-last-child': subAccount.id === lastShowingIds.subAccounts[account.id] }"
                                               :id="getAccountDomId(subAccount)"
-                                              :title="subAccount.name" :footer="getCommentWithoutInstallments(subAccount.comment)"
+                                              :title="subAccount.name" :footer="getDisplayComment(subAccount)"
                                               :after="!showAvailableCreditForCreditCard || account.category !== AccountCategory.CreditCard.type ? accountBalance(account, subAccount.id, showAccountBalance) : ''"
                                               :link="!sortable ? '/transaction/list?accountIds=' + subAccount.id : null"
                                               :key="subAccount.id"
@@ -153,7 +153,7 @@
 
         <f7-actions close-by-outside-click close-on-escape :opened="showAccountMoreActionSheet" @actions:closed="showAccountMoreActionSheet = false">
             <f7-actions-group v-if="accountForMoreActionSheet && accountForMoreActionSheet.type === AccountType.SingleAccount.type">
-                <f7-actions-button @click="showReconciliationStatement(accountForMoreActionSheet)">{{ tt('Reconciliation Statement') }}</f7-actions-button>
+                <f7-actions-button @click="showReconciliationStatement(accountForMoreActionSheet)" v-if="!isDebtsHidden()">{{ tt('Reconciliation Statement') }}</f7-actions-button>
                 <f7-actions-button @click="updateLastReconciledTime(accountForMoreActionSheet)" v-if="useLastReconciledTime">{{ tt('Mark as Reconciled') }}</f7-actions-button>
             </f7-actions-group>
             <f7-actions-group v-if="accountForMoreActionSheet && accountForMoreActionSheet.type === AccountType.SingleAccount.type">
@@ -165,7 +165,7 @@
                                   v-for="subAccount in accountForMoreActionSheet.subAccounts"
                                   v-show="showHidden || !subAccount.hidden">
                     <f7-actions-label>{{ subAccount.name }}</f7-actions-label>
-                    <f7-actions-button @click="showReconciliationStatement(subAccount)">{{ tt('Reconciliation Statement') }}</f7-actions-button>
+                    <f7-actions-button @click="showReconciliationStatement(subAccount)" v-if="!isDebtsHidden()">{{ tt('Reconciliation Statement') }}</f7-actions-button>
                     <f7-actions-button @click="updateLastReconciledTime(subAccount)" v-if="useLastReconciledTime">{{ tt('Mark as Reconciled') }}</f7-actions-button>
                     <f7-actions-button @click="moveAllTransactions(subAccount)">{{ tt('Move All Transactions') }}</f7-actions-button>
                     <f7-actions-button color="red" @click="showPasswordSheetForClearAllTransaction(subAccount)">{{ tt('Clear All Transactions') }}</f7-actions-button>
@@ -253,6 +253,7 @@ import type { Account, AccountShowingIds } from '@/models/account.ts';
 
 import { getCurrentUnixTime } from '@/lib/datetime.ts';
 import { getAccountIconType } from '@/lib/icon.ts';
+import { isDebtText, isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { getCommentWithoutInstallments } from '@/lib/installment.ts';
 import { onSwipeoutDeleted } from '@/lib/ui/mobile.ts';
 
@@ -315,6 +316,11 @@ function hasAccount(accountCategory: AccountCategory, visibleOnly: boolean): boo
 
 function hasVisibleSubAccount(account: Account): boolean {
     return accountsStore.hasVisibleSubAccount(showHidden.value, account);
+}
+
+function getDisplayComment(account: Account): string {
+    const comment = getCommentWithoutInstallments(account.comment);
+    return isDebtsHidden() && isDebtText(comment) ? '' : comment;
 }
 
 function getAccountDomId(account: Account): string {

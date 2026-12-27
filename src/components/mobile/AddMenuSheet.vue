@@ -6,7 +6,7 @@
             <div class="add-menu-side padding-top">
                 <div class="ebk-sheet-title"><b>{{ tt('What do you want to record?') }}</b></div>
             </div>
-            <div class="add-menu-items margin-vertical">
+            <div class="add-menu-items margin-vertical" :class="{ 'add-menu-items-wide': items.length <= 6 }">
                 <f7-link class="add-menu-item" :key="item.title" v-for="item in items" @click="select(item)">
                     <span class="add-menu-item-icon"><f7-icon :f7="item.icon" size="24px"></f7-icon></span>
                     <span class="add-menu-item-title">{{ tt(item.title) }}</span>
@@ -38,6 +38,7 @@ import {
     isTransactionFromAIImageRecognitionEnabled,
     isInsightsExplorerCodingAssistantEnabled
 } from '@/lib/server_settings.ts';
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 
 interface AddMenuTarget {
     readonly type?: MobileOverviewWidgetNavigationType;
@@ -77,10 +78,15 @@ const items = computed<AddMenuItem[]>(() => {
     allItems.push(
         { title: 'Expense', icon: 'arrow_up_circle', url: `/transaction/add?type=${TransactionType.Expense}` },
         { title: 'Income', icon: 'arrow_down_circle', url: `/transaction/add?type=${TransactionType.Income}` },
-        { title: 'Move Money', icon: 'arrow_right_arrow_left', url: `/transaction/add?type=${TransactionType.Transfer}` },
-        { title: 'Add a Debt', icon: 'person_badge_plus', url: '/debt/add' },
-        { title: 'Pay a Debt', icon: 'checkmark_seal', url: '/debt/add?action=pay' }
+        { title: 'Move Money', icon: 'arrow_right_arrow_left', url: `/transaction/add?type=${TransactionType.Transfer}` }
     );
+
+    if (!isDebtsHidden()) {
+        allItems.push(
+            { title: 'Add a Debt', icon: 'person_badge_plus', url: '/debt/add' },
+            { title: 'Pay a Debt', icon: 'checkmark_seal', url: '/debt/add?action=pay' }
+        );
+    }
 
     if (isInsightsExplorerCodingAssistantEnabled()) {
         allItems.push({ title: 'Ask', icon: 'question_circle', url: '/ask' });
@@ -117,6 +123,10 @@ function onSheetClosed(): void {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px 4px;
     padding-inline: 14px;
+}
+
+.add-menu-items.add-menu-items-wide {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .add-menu-item.link {

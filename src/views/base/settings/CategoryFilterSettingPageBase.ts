@@ -12,6 +12,7 @@ import { keys, keysIfValueEquals, values } from '@/core/base.ts';
 import { CategoryType } from '@/core/category.ts';
 import type { TransactionCategory } from '@/models/transaction_category.ts';
 
+import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import {
     arrayItemToObjectField
 } from '@/lib/common.ts';
@@ -84,6 +85,8 @@ export function useCategoryFilterSettingPageBase(type?: CategoryFilterType, allo
         return false;
     });
 
+    let unknownSelectedIds: string[] = [];
+
     function isCategoryChecked(category: TransactionCategory, filterCategoryIds: Record<string, boolean>): boolean {
         return !filterCategoryIds[category.id];
     }
@@ -102,6 +105,7 @@ export function useCategoryFilterSettingPageBase(type?: CategoryFilterType, allo
     }
 
     function loadFilterCategoryIds(selectedCategoryIds?: string[]): boolean {
+        unknownSelectedIds = isDebtsHidden() ? (selectedCategoryIds ?? []).filter(id => !transactionCategoriesStore.allTransactionCategoriesMap[id]) : [];
         const allCategoryIds: Record<string, boolean> = {};
 
         for (const category of values(transactionCategoriesStore.allTransactionCategoriesMap)) {
@@ -171,6 +175,11 @@ export function useCategoryFilterSettingPageBase(type?: CategoryFilterType, allo
             const category = transactionCategoriesStore.allTransactionCategoriesMap[categoryId];
 
             if (!category) {
+                // The choice for a debt is kept, although it cannot be seen now
+                if (isDebtsHidden() && filterCategoryIds.value[categoryId]) {
+                    filteredCategoryIds[categoryId] = true;
+                }
+
                 continue;
             }
 
@@ -206,7 +215,7 @@ export function useCategoryFilterSettingPageBase(type?: CategoryFilterType, allo
             }
         }
 
-        return [changed, selectedCategoryIds];
+        return [changed, [...selectedCategoryIds, ...unknownSelectedIds]];
     }
 
     return {
