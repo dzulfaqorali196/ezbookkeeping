@@ -7,6 +7,7 @@ import {
     getCommentWithoutInstallments,
     getDaysUntil,
     getHighestMonthlyInstallments,
+    getSuggestedMonthlyAmount,
     getPlansAfterPayment,
     getRemainingPlans,
     getUnpaidInstallments,
@@ -102,8 +103,18 @@ describe('payment of a debt with a part without a due date', () => {
     });
 
     test('the highest month does not include what was left over from earlier months', () => {
-        expect(getHighestMonthlyInstallments(getUnpaidInstallments(parseInstallmentPlans('cicilan=300 x6 mulai 2027-01-10; cicilan=50 x1 mulai 2027-03-01'), rp(1850)))).toBe(rp(350));
-        expect(getHighestMonthlyInstallments([])).toBe(0);
+        expect(getHighestMonthlyInstallments(getUnpaidInstallments(parseInstallmentPlans('cicilan=300 x6 mulai 2027-01-10; cicilan=50 x1 mulai 2027-03-01'), rp(1850)), '2027-01')).toBe(rp(350));
+        expect(getHighestMonthlyInstallments([], '2027-01')).toBe(0);
+    });
+
+    test('suggests an amount which is enough for the plan, also when installments are due before its first month', () => {
+        const unpaid = getUnpaidInstallments(parseInstallmentPlans('cicilan=1000000 x5 mulai 2026-12-28'), rp(5000000));
+        const highestDue = getHighestMonthlyInstallments(unpaid, '2027-01');
+
+        expect(highestDue).toBe(rp(2000000));
+        expect(calculatePayoff([{ id: '1', owed: rp(5000000), installments: unpaid }], getSuggestedMonthlyAmount(highestDue), '2027-01').months.some(month => month.shortage > 0)).toBe(false);
+        expect(getSuggestedMonthlyAmount(0)).toBe(rp(1000000));
+        expect(getSuggestedMonthlyAmount(rp(1000001))).toBe(rp(1500000));
     });
 });
 

@@ -467,9 +467,7 @@ export const useRootStore = defineStore('root', () => {
                     accountsStore.updateAccountListInvalidState(true);
                 }
 
-                if (!overviewStore.transactionOverviewStateInvalid) {
-                    overviewStore.updateTransactionOverviewInvalidState(true);
-                }
+                overviewStore.updateTransactionOverviewInvalidState(true);
 
                 if (!statisticsStore.transactionStatisticsStateInvalid) {
                     statisticsStore.updateTransactionStatisticsInvalidState(true);
@@ -536,9 +534,7 @@ export const useRootStore = defineStore('root', () => {
                     accountsStore.updateAccountListInvalidState(true);
                 }
 
-                if (!overviewStore.transactionOverviewStateInvalid) {
-                    overviewStore.updateTransactionOverviewInvalidState(true);
-                }
+                overviewStore.updateTransactionOverviewInvalidState(true);
 
                 if (!statisticsStore.transactionStatisticsStateInvalid) {
                     statisticsStore.updateTransactionStatisticsInvalidState(true);
@@ -579,9 +575,7 @@ export const useRootStore = defineStore('root', () => {
                     accountsStore.updateAccountListInvalidState(true);
                 }
 
-                if (!overviewStore.transactionOverviewStateInvalid) {
-                    overviewStore.updateTransactionOverviewInvalidState(true);
-                }
+                overviewStore.updateTransactionOverviewInvalidState(true);
 
                 if (!statisticsStore.transactionStatisticsStateInvalid) {
                     statisticsStore.updateTransactionStatisticsInvalidState(true);
@@ -630,9 +624,7 @@ export const useRootStore = defineStore('root', () => {
                     transactionTagsStore.updateTransactionTagListInvalidState(true);
                 }
 
-                if (!overviewStore.transactionOverviewStateInvalid) {
-                    overviewStore.updateTransactionOverviewInvalidState(true);
-                }
+                overviewStore.updateTransactionOverviewInvalidState(true);
 
                 if (!statisticsStore.transactionStatisticsStateInvalid) {
                     statisticsStore.updateTransactionStatisticsInvalidState(true);

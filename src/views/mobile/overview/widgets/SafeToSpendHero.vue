@@ -118,37 +118,6 @@ onUnmounted(() => cancelAnimationFrame(animationFrame));
 </script>
 
 <style>
-.hero {
-    padding: 4px 20px 0;
-}
-
-.hero .hero-row {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    column-gap: 12px;
-    color: var(--ebk-muted-text-color);
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-.hero .hero-amount {
-    display: block;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--f7-text-color);
-    font: inherit;
-    font-size: clamp(38px, 13vw, 54px);
-    font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 1.2;
-    text-align: start;
-    overflow-wrap: anywhere;
-}
-
 .hero .hero-budget {
     display: flex;
     flex-direction: column;

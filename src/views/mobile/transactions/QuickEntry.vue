@@ -1,5 +1,5 @@
 <template>
-    <div class="quick-entry">
+    <div class="quick-entry" :class="{ 'quick-entry-busy': disabled }">
         <div class="quick-entry-head">
             <div class="quick-entry-amount">
                 <button type="button" class="quick-entry-number" :class="{ 'quick-entry-empty': !transaction.sourceAmount }"
@@ -43,13 +43,13 @@
 
         <div class="quick-entry-chips">
             <button type="button" class="quick-entry-chip" :aria-label="`${tt('Account')}: ${sourceAccountName}`" v-if="!isTransfer" @click="showSourceAccountSheet = true">
-                <f7-icon f7="creditcard" size="16px" aria-hidden="true"></f7-icon><span>{{ sourceAccountName }}</span>
+                <span>{{ sourceAccountName }}</span>
             </button>
-            <button type="button" class="quick-entry-chip" :aria-label="`${tt('Date')}: ${displayDate}`" @click="showDateTimeSheet = true">
-                <f7-icon f7="calendar" size="16px" aria-hidden="true"></f7-icon><span>{{ displayDate }}</span>
+            <button type="button" class="quick-entry-chip quick-entry-date" :aria-label="`${tt('Date')}: ${displayDate}`" @click="showDateTimeSheet = true">
+                <span>{{ displayDate }}</span>
             </button>
-            <button type="button" class="quick-entry-chip" @click="openNoteSheet">
-                <f7-icon f7="square_pencil" size="16px" aria-hidden="true"></f7-icon><span>{{ transaction.comment.trim() || tt('Note') }}</span>
+            <button type="button" class="quick-entry-chip quick-entry-note" @click="openNoteSheet">
+                <span>{{ transaction.comment.trim() || tt('Note') }}</span>
             </button>
             <button type="button" class="quick-entry-chip quick-entry-details" @click="emit('details')"><span>{{ tt('Details') }}</span></button>
         </div>
@@ -112,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { usePeriodSummaryBase } from '@/views/base/PeriodSummaryBase.ts';
@@ -187,6 +187,7 @@ const overviewStore = useOverviewStore();
 
 const usage = getCategoryUsage();
 
+const now = ref<number>(getCurrentUnixTime());
 const showAmountSheet = ref<boolean>(false);
 const showCategorySheet = ref<boolean>(false);
 const showSourceAccountSheet = ref<boolean>(false);
@@ -221,12 +222,11 @@ const displayDate = computed<string>(() => {
     const { time, utcOffset } = transaction.value;
     const dateTime = parseDateTimeFromUnixTimeWithTimezoneOffset(time, utcOffset);
     const date = dateTime.getGregorianCalendarYearDashMonthDashDay();
-    const now = getCurrentUnixTime();
-    const today = parseDateTimeFromUnixTimeWithTimezoneOffset(now, getTimezoneOffsetMinutes(now));
+    const today = parseDateTimeFromUnixTimeWithTimezoneOffset(now.value, getTimezoneOffsetMinutes(now.value));
 
     if (date === today.getGregorianCalendarYearDashMonthDashDay()) {
         return tt('Today');
-    } else if (date === parseDateTimeFromUnixTimeWithTimezoneOffset(now - 86400, getTimezoneOffsetMinutes(now)).getGregorianCalendarYearDashMonthDashDay()) {
+    } else if (date === parseDateTimeFromUnixTimeWithTimezoneOffset(now.value - 86400, getTimezoneOffsetMinutes(now.value)).getGregorianCalendarYearDashMonthDashDay()) {
         return tt('Yesterday');
     }
 
@@ -236,7 +236,7 @@ const displayDate = computed<string>(() => {
 const problem = computed<string>(() => {
     if (transaction.value.sourceAmount <= 0) {
         return 'Fill in the amount first';
-    } else if (isTransfer.value && transaction.value.sourceAccountId === transaction.value.destinationAccountId) {
+    } else if (isTransfer.value && (!transaction.value.destinationAccountId || transaction.value.destinationAccountId === '0' || transaction.value.sourceAccountId === transaction.value.destinationAccountId)) {
         return 'Choose two different accounts';
     } else if (!categoryId.value) {
         return 'Choose a category';
@@ -275,10 +275,18 @@ function getKeyText(key: string): string {
 }
 
 function press(digits: string): void {
+    if (props.disabled) {
+        return;
+    }
+
     transaction.value.sourceAmount = appendAmountDigits(transaction.value.sourceAmount, digits, TRANSACTION_MAX_AMOUNT);
 }
 
 function removeDigit(): void {
+    if (props.disabled) {
+        return;
+    }
+
     transaction.value.sourceAmount = removeLastAmountDigit(transaction.value.sourceAmount);
 }
 
@@ -301,16 +309,34 @@ function onNoteSheetOpened(): void {
     document.querySelector<HTMLInputElement>('.quick-entry-note-sheet.modal-in input')?.focus();
 }
 
-overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings.value.startDay }).catch(error => logger.warn('failed to load the budget', error));
+function loadBudget(): void {
+    overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings.value.startDay }).catch(error => logger.warn('failed to load the budget', error));
+}
+
+function onVisibilityChange(): void {
+    if (document.visibilityState === 'visible') {
+        now.value = getCurrentUnixTime();
+        loadBudget();
+    }
+}
+
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange));
+onUnmounted(() => document.removeEventListener('visibilitychange', onVisibilityChange));
+
+// Another transaction is entered after one was saved
+watch(transaction, () => {
+    now.value = getCurrentUnixTime();
+    loadBudget();
+}, { immediate: true });
 </script>
 
 <style>
-.page-content:has(> .quick-entry) {
+.page-content:has(> .quick-entry-active) {
     display: flex;
     flex-direction: column;
 }
 
-.page-content > .subnav-segmented-bar:has(+ .quick-entry) {
+.page-content > .subnav-segmented-bar:has(+ .quick-entry-active) {
     flex: 0 0 auto;
 }
 
@@ -320,6 +346,11 @@ overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings
     flex-direction: column;
     gap: 14px;
     padding: 0 16px 12px;
+}
+
+/** typed text would be replaced when the data arrives, or belong to a transaction which is already being saved **/
+.quick-entry.quick-entry-busy {
+    pointer-events: none;
 }
 
 .quick-entry button {
@@ -375,8 +406,8 @@ overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings
 .quick-entry-info {
     min-height: 20px;
     color: var(--ebk-muted-text-color);
-    font-size: 14px;
-    line-height: 20px;
+    font-size: min(var(--f7-chip-font-size), 18px);
+    line-height: 1.45;
 }
 
 .quick-entry-info .link {
@@ -440,7 +471,7 @@ overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings
     padding: 7px 5px;
     border-radius: 18px;
     background: var(--ebk-surface-color);
-    font-size: 12px;
+    font-size: min(var(--f7-label-font-size), 3.35vw, 15px);
     font-weight: 600;
     line-height: 1.2;
     text-align: center;
@@ -464,7 +495,6 @@ overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings
 
 .quick-entry-chips {
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
     margin-top: auto;
 }
@@ -473,20 +503,13 @@ overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings
     display: flex;
     flex: 0 1 auto;
     align-items: center;
-    gap: 6px;
     min-width: 0;
-    max-width: 100%;
-    height: 40px;
-    padding-inline: 11px;
+    min-height: 40px;
+    padding-inline: 13px;
     border-radius: 14px;
     background: var(--ebk-surface-color);
-    font-size: 14px;
+    font-size: min(var(--f7-chip-font-size), 18px);
     font-weight: 500;
-}
-
-.quick-entry-chip > .icon {
-    flex: 0 0 auto;
-    color: var(--ebk-muted-text-color);
 }
 
 .quick-entry-chip > span {
@@ -495,7 +518,18 @@ overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings
     white-space: nowrap;
 }
 
+/** a long note makes room for the account and the date **/
+.quick-entry .quick-entry-note {
+    flex-shrink: 100;
+    min-width: 72px;
+}
+
+.quick-entry .quick-entry-date {
+    flex-shrink: 0;
+}
+
 .quick-entry .quick-entry-details {
+    flex-shrink: 0;
     margin-inline-start: auto;
 }
 
@@ -511,7 +545,7 @@ overviewStore.loadSafeToSpendStatistics({ force: false, startDay: periodSettings
     justify-content: center;
     height: 50px;
     border-radius: 18px;
-    font-size: 25px;
+    font-size: min(var(--ebk-numpad-normal-button-font-size), 28px);
     font-weight: 600;
 }
 

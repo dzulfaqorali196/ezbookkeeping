@@ -37,6 +37,9 @@ export interface Payoff {
 export const INSTALLMENT_MAX_COUNT: number = 360;
 
 const COMMENT_MAX_LENGTH: number = 255;
+const REMINDER_DAYS: number = 14;
+const REMINDER_MAX_COUNT: number = 3;
+const PAYOFF_AMOUNT_UNIT: number = 500000 * AMOUNT_FACTOR;
 const PAYOFF_MAX_MONTHS: number = 240;
 const PLAN_PATTERN: RegExp = /^cicilan\s*=\s*(\d+|\d{1,3}(?:\.\d{3})+)\s*x\s*(\d{1,3})\s+mulai\s+(\d{4}-\d{2}-\d{2})$/i;
 
@@ -61,6 +64,11 @@ export function addMonths(date: string, months: number): string {
 
 export function getDaysUntil(date: string, today: string): number {
     return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+}
+
+// The next one is always included, so it is clear that the reminders work
+export function getNextInstallments<T extends { readonly daysLeft: number }>(installments: T[]): T[] {
+    return installments.filter((item, index) => index === 0 || item.daysLeft <= REMINDER_DAYS).slice(0, REMINDER_MAX_COUNT);
 }
 
 function getCommentItems(comment: string): string[] {
@@ -230,14 +238,19 @@ export function calculatePayoff(debts: PayoffDebt[], monthlyAmount: number, star
     return { months, finished: getRemaining() <= 0, finishMonths };
 }
 
-// The highest total of the installments in one month
-export function getHighestMonthlyInstallments(installments: Installment[]): number {
+// The highest total of the installments in one month, those from before the first month of the plan are paid in that month
+export function getHighestMonthlyInstallments(installments: Installment[], startMonth: string): number {
     const months: Record<string, number> = {};
 
     for (const { date, amount } of installments) {
-        const month = date.substring(0, 7);
+        const month = date.substring(0, 7) < startMonth ? startMonth : date.substring(0, 7);
         months[month] = (months[month] ?? 0) + amount;
     }
 
     return Math.max(0, ...Object.values(months));
+}
+
+// Enough for the installments of the most expensive month is a useful start when the user has not chosen an amount
+export function getSuggestedMonthlyAmount(highestDue: number): number {
+    return Math.max(PAYOFF_AMOUNT_UNIT * 2, Math.ceil(highestDue / PAYOFF_AMOUNT_UNIT) * PAYOFF_AMOUNT_UNIT);
 }

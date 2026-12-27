@@ -719,6 +719,11 @@ export const useTransactionsStore = defineStore('transactions', () => {
             const destinationAccount = accountsStore.allAccountsMap[transaction.destinationAccountId];
 
             if (!sourceAccount || !destinationAccount) {
+                // Without a second account there is no second currency, so there is only one amount
+                if (transaction.destinationAmount === oldSourceAmount || transaction.destinationAmount === 0) {
+                    transaction.destinationAmount = newSourceAmount;
+                }
+
                 return;
             }
 
@@ -778,7 +783,8 @@ export const useTransactionsStore = defineStore('transactions', () => {
             accountsStore.updateAccountListInvalidState(true);
         }
 
-        if (options.overview && !overviewStore.transactionOverviewStateInvalid) {
+        // Parts of the overview are also loaded by other pages, so they can be up to date while the overview itself is not
+        if (options.overview) {
             overviewStore.updateTransactionOverviewInvalidState(true);
         }
 

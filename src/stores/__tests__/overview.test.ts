@@ -5,8 +5,12 @@ import moment from 'moment-timezone';
 import { useRootStore } from '@/stores/index.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { useOverviewStore } from '@/stores/overview.ts';
+import { useTransactionsStore } from '@/stores/transaction.ts';
+
+import { TransactionType } from '@/core/transaction.ts';
 
 import { EMPTY_USER_BASIC_INFO } from '@/models/user.ts';
+import { Transaction } from '@/models/transaction.ts';
 
 import services from '@/lib/services.ts';
 
@@ -110,6 +114,31 @@ describe('overview store', () => {
             [unixTime('2026-09-25T00:00:00Z'), unixTime('2026-10-18T23:59:59Z')],
             [unixTime('2026-10-19T00:00:00Z'), unixTime('2026-10-19T23:59:59Z')]
         ]);
+    });
+
+    it('loads the budget again after every saved transaction when the rest of the overview was not loaded', async () => {
+        const overviewStore = useOverviewStore();
+        const transactionsStore = useTransactionsStore();
+        const getTransactionStatistics = vi.spyOn(services, 'getTransactionStatistics').mockResolvedValue({
+            data: { success: true, result: { startTime: 0, endTime: 0, items: [] } }
+        } as never);
+        const transaction = Transaction.createNewTransaction(TransactionType.Expense, 1792324800, '', 0);
+
+        vi.spyOn(services, 'addTransaction').mockResolvedValue({
+            data: { success: true, result: { id: '1', type: TransactionType.Expense, categoryId: '1', time: 1792324800, utcOffset: 0, sourceAccountId: '1', sourceAmount: 100, tagIds: [], comment: '' } }
+        } as never);
+
+        for (let i = 0; i < 3; i++) {
+            getTransactionStatistics.mockClear();
+            await overviewStore.loadSafeToSpendStatistics({ force: false, startDay: 1 });
+            expect(getTransactionStatistics).toHaveBeenCalled();
+
+            getTransactionStatistics.mockClear();
+            await overviewStore.loadSafeToSpendStatistics({ force: false, startDay: 1 });
+            expect(getTransactionStatistics).not.toHaveBeenCalled();
+
+            await transactionsStore.saveTransaction({ transaction, defaultCurrency: 'IDR', isEdit: false, clientSessionId: '' });
+        }
     });
 
     it('does not request the expenses before today on the first day of the period', async () => {

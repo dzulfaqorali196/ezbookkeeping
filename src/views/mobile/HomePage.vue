@@ -1,5 +1,5 @@
 <template>
-    <f7-page ptr class="home-page" :class="{ 'home-page-scrolled': scrolled }" @ptr:refresh="reload" @page:afterin="onPageAfterIn" @page:beforeout="pageShown = false">
+    <f7-page ptr class="home-page glow-page" @ptr:refresh="reload" @page:afterin="onPageAfterIn" @page:beforeout="pageShown = false">
         <f7-navbar class="home-navbar">
             <f7-nav-left class="home-title">{{ tt('global.app.title') }}</f7-nav-left>
             <f7-nav-right>
@@ -54,7 +54,7 @@ import { ref, computed, watch, useTemplateRef, onMounted, onUnmounted } from 'vu
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
-import { useI18nUIComponents } from '@/lib/ui/mobile.ts';
+import { useI18nUIComponents, markScrolledPage } from '@/lib/ui/mobile.ts';
 
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
@@ -110,7 +110,6 @@ const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiI
 
 const loading = ref<boolean>(true);
 const pageShown = ref<boolean>(true);
-const scrolled = ref<boolean>(false);
 const showAddMenuSheet = ref<boolean>(false);
 const showAIReceiptImageRecognitionSheet = ref<boolean>(false);
 
@@ -308,10 +307,6 @@ function getPageContent(): Element | null {
     return document.querySelector('.home-page .page-content');
 }
 
-function onScroll(): void {
-    scrolled.value = (getPageContent()?.scrollTop ?? 0) > 8;
-}
-
 function scrollToTop(): void {
     getPageContent()?.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -414,7 +409,7 @@ function onVisibilityChange(): void {
 
 onMounted(() => {
     document.addEventListener('visibilitychange', onVisibilityChange);
-    getPageContent()?.addEventListener('scroll', onScroll, { passive: true });
+    markScrolledPage('.home-page');
 });
 
 onUnmounted(() => {
@@ -505,29 +500,6 @@ init();
     font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.02em;
-}
-
-/** the light in the corner continues behind the title until something is scrolled below it **/
-.home-navbar .navbar-bg {
-    opacity: 0;
-    transition: opacity 200ms;
-}
-
-.home-page-scrolled .home-navbar .navbar-bg {
-    opacity: 1;
-}
-
-/** one dim light of a single colour in the corner, the grain keeps it from showing bands on a dark screen **/
-.home-page::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 420px;
-    background:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
-        radial-gradient(120% 90% at 100% 0, var(--ebk-glow-color), transparent 70%);
-    mask-image: linear-gradient(to bottom, #000 30%, transparent);
-    pointer-events: none;
 }
 
 .tabbar.main-tabbar .link {

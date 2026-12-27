@@ -28,7 +28,8 @@
             </f7-segmented>
         </f7-block>
 
-        <quick-entry :disabled="loading || submitting || recognizing"
+        <quick-entry :class="{ 'quick-entry-active': showQuickEntry }"
+                     :disabled="loading || submitting || recognizing"
                      :display-amount="getDisplayAmount(parseBigDecimal(transaction.sourceAmount), transaction.hideAmount, sourceAccountCurrency)"
                      :currency="sourceAccountCurrency"
                      :categories="allCategories[quickEntryCategoryType] ?? []"
@@ -41,9 +42,9 @@
                      @add-debt="addDebtInstead"
                      @details="showQuickEntry = false"
                      @save="saveQuickEntry"
-                     v-if="showQuickEntry"></quick-entry>
+                     v-if="startsWithQuickEntry" v-show="showQuickEntry"></quick-entry>
 
-        <f7-list strong inset dividers class="margin-vertical-half skeleton-text" v-else-if="loading">
+        <f7-list strong inset dividers class="margin-vertical-half skeleton-text" v-if="!showQuickEntry && loading">
             <f7-list-input label="Template Name" placeholder="Template Name" v-if="pageTypeAndMode?.type === TransactionEditPageType.Template"></f7-list-input>
             <f7-list-item
                 class="transaction-edit-amount ebk-large-amount"
@@ -70,7 +71,7 @@
             <f7-list-input type="textarea" label="Description" placeholder="Your transaction description (optional)"></f7-list-input>
         </f7-list>
 
-        <f7-list form strong inset dividers class="margin-vertical-half" v-else-if="!loading">
+        <f7-list form strong inset dividers class="margin-vertical-half" v-else-if="!showQuickEntry">
             <f7-list-input
                 type="text"
                 autocomplete="off"
@@ -542,7 +543,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import type { PhotoBrowser, Router } from 'framework7/types';
 
 import QuickEntry from './QuickEntry.vue';
@@ -674,6 +675,7 @@ const {
     transactionDescriptionTitle,
     inputEmptyProblemMessage,
     inputIsEmpty,
+    createNewTransactionModel,
     setTransactionModel,
     updateTransactionModelFromRecognizedResponse,
     updateTransactionModelByAfterSaveAction,
@@ -700,6 +702,7 @@ const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser
 const pictureInput = useTemplateRef<HTMLInputElement>('pictureInput');
 
 let pageLeft: boolean = false;
+let untouchedTime: number = 0;
 
 const loadingError = ref<unknown | null>(null);
 const removingPictureId = ref<string | null>(null);
@@ -727,8 +730,9 @@ const showTransactionPictures = ref<boolean>(pageTypeAndMode?.type === Transacti
 const showAITextRecognitionSheet = ref<boolean>(false);
 
 // A new transaction starts with one screen for the amount and the category, the whole form is one tap away
-const showQuickEntry = ref<boolean>(pageTypeAndMode?.type === TransactionEditPageType.Transaction && pageTypeAndMode.mode === TransactionEditPageMode.Add
-    && !props.autoUploadPicture && !showTransactionPictures.value);
+const isNewTransaction: boolean = pageTypeAndMode?.type === TransactionEditPageType.Transaction && pageTypeAndMode.mode === TransactionEditPageMode.Add;
+const startsWithQuickEntry: boolean = isNewTransaction && !props.autoUploadPicture && !showTransactionPictures.value;
+const showQuickEntry = ref<boolean>(startsWithQuickEntry);
 const quickEntryCategoryType = computed<CategoryType>(() => transactionTypeToCategoryType(transaction.value.type) ?? CategoryType.Expense);
 
 const quickSaveButtonStyleType = computed<number>(() => settingsStore.appSettings.quickSaveButtonStyleInMobileTransactionListPage);
@@ -796,9 +800,10 @@ const debtHint = computed<string>(() => {
 
 // These are not visible in the quick entry, so they should not be saved without being noticed
 const needsWholeForm = computed<boolean>(() => {
-    const { type, hideAmount, tagIds, pictures } = transaction.value;
+    const { type, sourceAmount, destinationAmount, hideAmount, tagIds, pictures } = transaction.value;
+    const hasTwoAmounts = type === TransactionType.Transfer && (sourceAccountCurrency.value !== destinationAccountCurrency.value || (destinationAmount !== 0 && destinationAmount !== sourceAmount));
 
-    return hideAmount || !!tagIds?.length || !!pictures?.length || (type === TransactionType.Transfer && sourceAccountCurrency.value !== destinationAccountCurrency.value);
+    return hideAmount || sourceAmount < 0 || !!tagIds?.length || !!pictures?.length || hasTwoAmounts;
 });
 
 const transactionDisplayDate = computed<string>(() => {
@@ -1006,18 +1011,31 @@ function getQueryTransactionOptions(): SetTransactionOptions {
     };
 }
 
-// The first category is not what was bought most of the time, so the quick entry asks for it instead of guessing
-function clearGuessedCategories(knownCategoryId?: string): void {
-    if (!showQuickEntry.value) {
+// The first category is not what was bought most of the time, so a new transaction asks for it instead of guessing
+function updateWithoutGuessing(update: () => void, knownCategoryId?: string): void {
+    const { expenseCategoryId, incomeCategoryId } = transaction.value;
+
+    update();
+
+    if (!isNewTransaction) {
         return;
     }
 
     if (transaction.value.expenseCategoryId !== knownCategoryId) {
-        transaction.value.expenseCategoryId = '';
+        transaction.value.expenseCategoryId = expenseCategoryId;
     }
 
     if (transaction.value.incomeCategoryId !== knownCategoryId) {
-        transaction.value.incomeCategoryId = '';
+        transaction.value.incomeCategoryId = incomeCategoryId;
+    }
+}
+
+// The app can stay open until the next day, a time which was not chosen by anyone has to be the time of saving
+function updateUntouchedTime(): void {
+    if (document.visibilityState === 'visible' && untouchedTime && transaction.value.time === untouchedTime && !submitting.value) {
+        untouchedTime = createNewTransactionModel().time;
+        transaction.value.time = untouchedTime;
+        transaction.value.utcOffset = getTimezoneOffsetMinutes(untouchedTime, transaction.value.timeZone);
     }
 }
 
@@ -1120,11 +1138,11 @@ function init(): void {
             }
         }
 
-        setTransactionModel(
+        updateWithoutGuessing(() => setTransactionModel(
             fromTransaction,
             initOptions,
             pageTypeAndMode.type === TransactionEditPageType.Transaction && (mode.value === TransactionEditPageMode.Edit || mode.value === TransactionEditPageMode.View)
-        );
+        ), fromTransaction?.categoryId || initOptions.categoryId);
 
         if (pageTypeAndMode.type === TransactionEditPageType.Transaction && query['id'] && responses[4] instanceof Transaction) {
             if (fromTransaction && query['withTime'] && query['withTime'] === 'true') {
@@ -1147,7 +1165,9 @@ function init(): void {
             (transaction.value as TransactionTemplate).fillFrom(template);
         }
 
-        clearGuessedCategories(fromTransaction?.categoryId || initOptions.categoryId);
+        if (isNewTransaction && !initOptions.time && query['withTime'] !== 'true') {
+            untouchedTime = transaction.value.time;
+        }
 
         if (props.autoUploadPicture) {
             showTransactionPictures.value = true;
@@ -1253,10 +1273,14 @@ function save(afterAction: AfterSaveAction): void {
 
                 if (mode.value === TransactionEditPageMode.Add && (afterAction === AfterSaveAction.StayWithNewTransaction || afterAction === AfterSaveAction.StayWithCurrentTransaction)) {
                     showToast('You have added a new transaction');
-                    updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
 
                     if (afterAction === AfterSaveAction.StayWithNewTransaction) {
-                        clearGuessedCategories(query['categoryId']);
+                        transaction.value.expenseCategoryId = '';
+                        transaction.value.incomeCategoryId = '';
+                        updateWithoutGuessing(() => updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions()), query['categoryId']);
+                        untouchedTime = query['time'] ? 0 : transaction.value.time;
+                    } else {
+                        updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
                     }
 
                     clientSessionId.value = generateRandomUUID();
@@ -1398,8 +1422,7 @@ function recognizeText(text: string): void {
         if (debtPageParams) {
             openDebtPage(debtPageParams);
         } else {
-            updateTransactionModelFromRecognizedResponse(response);
-            clearGuessedCategories(response.categoryId);
+            updateWithoutGuessing(() => updateTransactionModelFromRecognizedResponse(response), response.categoryId);
         }
     }).catch(error => {
         closeAllDialog();
@@ -1643,6 +1666,9 @@ watch(needsWholeForm, value => {
         showQuickEntry.value = false;
     }
 });
+
+onMounted(() => document.addEventListener('visibilitychange', updateUntouchedTime));
+onUnmounted(() => document.removeEventListener('visibilitychange', updateUntouchedTime));
 
 init();
 </script>

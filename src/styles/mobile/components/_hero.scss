@@ -1,0 +1,54 @@
+/** The first thing on a page: one large number or date which answers why the page was opened **/
+.hero {
+    padding: 4px 20px 0;
+}
+
+.hero .hero-row {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 12px;
+    color: var(--ebk-muted-text-color);
+    font-size: var(--f7-chip-font-size);
+    line-height: 1.5;
+}
+
+.hero .hero-amount {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--f7-text-color);
+    font: inherit;
+    font-size: clamp(38px, 13vw, 54px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+/** one dim light of a single colour in the corner, the grain keeps it from showing bands on a dark screen **/
+.glow-page::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 420px;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+        radial-gradient(120% 90% at 100% 0, var(--ebk-glow-color), transparent 70%);
+    mask-image: linear-gradient(to bottom, #000 30%, transparent);
+    pointer-events: none;
+}
+
+/** the light continues behind the title until something is scrolled below it **/
+.glow-page .navbar-bg {
+    opacity: 0;
+    transition: opacity 200ms;
+}
+
+.glow-page.glow-page-scrolled .navbar-bg {
+    opacity: 1;
+}

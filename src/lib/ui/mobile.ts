@@ -216,6 +216,15 @@ export function onInfiniteScrolling(callback: (e: Event) => void): void {
     });
 }
 
+// Framework7 keeps the position of a page in its class, which is lost when Vue changes the class of the page
+export function markScrolledPage(selector: string): void {
+    const content = document.querySelector(`${selector} .page-content`);
+
+    content?.addEventListener('scroll', () => {
+        content.closest('.page')?.classList.toggle('glow-page-scrolled', content.scrollTop > 8);
+    }, { passive: true });
+}
+
 export function useI18nUIComponents() {
     const { tt, te, getCurrentLanguageTextDirection } = useI18n();
 

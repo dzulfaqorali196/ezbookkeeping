@@ -104,6 +104,11 @@ export function useInstallmentBase() {
         return dateTime ? formatDateTimeToGregorianLikeLongYearMonth(dateTime) : month;
     }
 
+    // Short enough for a large font, for example Sep 2027
+    function getDisplayShortYearMonth(month: string): string {
+        return `${getDisplayShortMonth(`${month}-01`)} ${formatNumberToLocalizedNumerals(parseInt(month.substring(0, 4), 10)).replace(/\P{Nd}/gu, '')}`;
+    }
+
     function getDisplayDaysLeft(daysLeft: number): string {
         if (daysLeft < 0) {
             return tt('format.misc.daysLate', { n: -daysLeft });
@@ -156,14 +161,16 @@ export function useInstallmentBase() {
 
     // Every new transaction of a debt account has to be saved with this function, otherwise paid installments can become due again
     async function saveWithInstallments<T>(transaction: { type: number, sourceAccountId: string, destinationAccountId: string, destinationAmount: number }, save: () => Promise<T>): Promise<T> {
+        const paidAccount = transaction.type === TransactionType.Transfer ? accountsStore.allAccountsMap[transaction.destinationAccountId] : undefined;
+        const paidAmount = transaction.destinationAmount;
+
         await removePaidInstallments(transaction.sourceAccountId, 0);
 
-        const paidAccount = transaction.type === TransactionType.Transfer ? accountsStore.allAccountsMap[transaction.destinationAccountId] : undefined;
         const savedTransaction = await save();
 
         if (paidAccount) {
             // The payment itself is saved already, so it should not be sent again when only this fails
-            await removePaidInstallments(paidAccount.id, transaction.destinationAmount).catch(error => logger.error('failed to update installments', error));
+            await removePaidInstallments(paidAccount.id, paidAmount).catch(error => logger.error('failed to update installments', error));
         }
 
         return savedTransaction;
@@ -180,6 +187,7 @@ export function useInstallmentBase() {
         getDisplayAmount,
         getDisplayDate,
         getDisplayMonth,
+        getDisplayShortYearMonth,
         getDisplayDaysLeft,
         getPayUrl,
         saveInstallmentPlans,

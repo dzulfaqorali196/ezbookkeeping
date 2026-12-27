@@ -27,7 +27,7 @@ import {
     getThisMonthLastUnixTime
 } from '@/lib/datetime.ts';
 import { getOwedAmount, isDebtAccount, isNewDebtCategory } from '@/lib/debt.ts';
-import { calculatePayoff } from '@/lib/installment.ts';
+import { calculatePayoff, getHighestMonthlyInstallments, getSuggestedMonthlyAmount } from '@/lib/installment.ts';
 import { getPayoffMonthlyAmount } from '@/lib/payoff_setting.ts';
 import { type AskName, type AskQuery, type AskRange, buildAskInput, parseAskQuery } from '@/lib/ask.ts';
 import services from '@/lib/services.ts';
@@ -232,18 +232,17 @@ export function useAskPageBase() {
     }
 
     function getPayoffAnswer(query: AskQuery): AskAnswer {
-        const monthlyAmount = query.amount || getPayoffMonthlyAmount();
+        const startMonth = getPeriod(0).endDate.substring(0, 7);
         const includedDebts = debts.value.filter(item => item.owed > 0 && item.account.currency === userStore.currentUserDefaultCurrency);
+        const monthlyAmount = query.amount || getPayoffMonthlyAmount() || getSuggestedMonthlyAmount(getHighestMonthlyInstallments(includedDebts.flatMap(item => item.unpaid), startMonth));
 
         if (query.accountId && !includedDebts.some(item => item.account.id === query.accountId)) {
             return getAccountAnswer(query);
         } else if (!includedDebts.length) {
             return { title: tt('Payoff Plan'), value: tt('No debts, nice!'), tone: 'good', details: [] };
-        } else if (!monthlyAmount) {
-            return { title: tt('Payoff Plan'), value: tt('Choose how much you can pay each month first'), details: [], link: '/debt/plan' };
         }
 
-        const payoff = calculatePayoff(includedDebts.map(item => ({ id: item.account.id, owed: item.owed, installments: item.unpaid })), monthlyAmount, getPeriod(0).endDate.substring(0, 7));
+        const payoff = calculatePayoff(includedDebts.map(item => ({ id: item.account.id, owed: item.owed, installments: item.unpaid })), monthlyAmount, startMonth);
         const finishMonth = query.accountId ? payoff.finishMonths[query.accountId] : payoff.months[payoff.months.length - 1]?.month;
         const finished = query.accountId ? !!finishMonth : payoff.finished;
 

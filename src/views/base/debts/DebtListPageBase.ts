@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 
@@ -12,8 +12,10 @@ import type { Account } from '@/models/account.ts';
 
 import { DISPLAY_HIDDEN_AMOUNT, INCOMPLETE_AMOUNT_SUFFIX } from '@/consts/numeral.ts';
 
-import { BIG_DECIMAL_ZERO } from '@/lib/numeral.ts';
-import { getDebtAccountGroups, getOwedAmount } from '@/lib/debt.ts';
+import { BIG_DECIMAL_ZERO, parseBigDecimal } from '@/lib/numeral.ts';
+import { getDebtAccountGroups, getOwedAmount, isDebtAccount } from '@/lib/debt.ts';
+import { type DebtSegment, type DebtShare, type PayoffProgress, getDebtSegments, getDebtShares, getHighestDebt, getPayoffProgress } from '@/lib/debt_overview.ts';
+import services from '@/lib/services.ts';
 
 export interface DebtDisplayItem {
     readonly account: Account;
@@ -55,7 +57,45 @@ export function useDebtListPageBase() {
     });
 
     const displayTotal = computed<string>(() => getDisplayTotal(getDebtAccountGroups(accountsStore.allAccounts).flatMap(group => group.accounts)));
+    // Everything below is compared in the default currency, a debt which cannot be converted has no percentage
+    const highestDebt = ref<number>(0);
+    const debtAccounts = computed<Account[]>(() => getDebtAccountGroups(accountsStore.allAccounts).flatMap(group => group.accounts));
+    const convertedDebts = computed<{ id: string, amount: number }[]>(() => debtAccounts.value.map(account => ({ id: account.id, amount: getConvertedAmount(getOwedAmount(account), account.currency) ?? 0 })));
+    const shares = computed<DebtShare[]>(() => getDebtShares(convertedDebts.value));
+    const segments = computed<{ segments: DebtSegment[], others: DebtSegment | null }>(() => getDebtSegments(shares.value));
+    const progress = computed<PayoffProgress | null>(() => highestDebt.value ? getPayoffProgress(highestDebt.value, convertedDebts.value.reduce((sum, debt) => sum + Math.max(0, debt.amount), 0)) : null);
+
+    const openDebts = computed<DebtDisplayItem[]>(() => {
+        const order = shares.value.map(share => share.id);
+        const getPosition = (item: DebtDisplayItem) => order.indexOf(item.account.id) < 0 ? order.length : order.indexOf(item.account.id);
+
+        return debtAccounts.value.map(account => getDisplayItem(account)).filter(item => !item.settled).sort((a, b) => getPosition(a) - getPosition(b));
+    });
+
+    const settledDebts = computed<DebtDisplayItem[]>(() => debtAccounts.value.map(account => getDisplayItem(account)).filter(item => item.settled));
     const openDebtCount = computed<number>(() => groups.value.reduce((count, group) => count + group.items.filter(item => !item.settled).length, 0));
+
+    function getConvertedAmount(amount: BigDecimal, currency: string): number | null {
+        return (currency === defaultCurrency.value ? amount : exchangeRatesStore.getExchangedAmount(amount, currency, defaultCurrency.value)?.truncate())?.toDoubleNumber() ?? null;
+    }
+
+    // Where the debts started is not saved anywhere, it follows from the balances of the past
+    async function loadHighestDebt(): Promise<void> {
+        const response = await services.getTransactionStatisticsAssetTrends({ startTime: 0, endTime: 0 });
+
+        highestDebt.value = getHighestDebt(response.data?.result ?? [], (accountId, amount) => {
+            const account = accountsStore.allAccountsMap[accountId];
+
+            const hidden = !!account && (account.hidden || !!accountsStore.allAccountsMap[account.parentId]?.hidden);
+
+            // A debt which is hidden is not a debt which was paid
+            if (!account || !isDebtAccount(account) || (hidden && getOwedAmount(account).isPositive())) {
+                return null;
+            }
+
+            return getConvertedAmount(parseBigDecimal(amount), account.currency);
+        });
+    }
 
     function getDisplayItem(account: Account): DebtDisplayItem {
         const owed = getOwedAmount(account);
@@ -110,6 +150,13 @@ export function useDebtListPageBase() {
         showAccountBalance,
         groups,
         displayTotal,
-        openDebtCount
+        openDebtCount,
+        openDebts,
+        settledDebts,
+        shares,
+        segments,
+        progress,
+        // functions
+        loadHighestDebt
     };
 }
