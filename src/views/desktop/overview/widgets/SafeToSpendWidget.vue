@@ -22,7 +22,7 @@
                 </div>
                 <small class="d-block text-warning" :key="warning" v-for="warning in warnings">{{ warning }}</small>
 
-                <v-list class="py-0 mt-3" lines="two">
+                <v-list class="py-0 mt-3" lines="two" v-if="!summaryOnly">
                     <v-list-item class="px-0 py-1 mb-1 no-min-height" density="compact" :key="item.id" v-for="item in displayItems">
                         <template #prepend>
                             <span class="overview-widget__item-icon">
@@ -66,7 +66,7 @@ import { getCategoryIconType } from '@/lib/icon.ts';
 
 import { mdiWalletOutline } from '@mdi/js';
 
-const props = defineProps<CommonSafeToSpendWidgetProps>();
+const props = defineProps<CommonSafeToSpendWidgetProps & { summaryOnly?: boolean }>();
 
 const { tt } = useI18n();
 const {

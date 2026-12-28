@@ -106,3 +106,8 @@ body {
 .ios .segmented .button {
     padding-inline: 4px;
 }
+
+/** the icons which the browser draws, such as the calendar of a date **/
+.dark input {
+    color-scheme: dark;
+}

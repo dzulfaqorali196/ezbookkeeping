@@ -13,6 +13,7 @@ export enum OverviewWidgetType {
     News = 'news',
     Reminders = 'reminders',
     BudgetAllocation = 'budget-allocation',
+    SavingsGoals = 'savings-goals',
     PeriodIncomeExpense = 'period-income-expense',
     PeriodNetIncomeAndSavingsRate = 'period-net-income-and-savings-rate',
     IncomeExpenseTrend = 'income-expense-trend',

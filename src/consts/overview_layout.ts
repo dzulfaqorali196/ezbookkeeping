@@ -213,6 +213,21 @@ export const DESKTOP_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTy
         supportsSettings: [
             WIDGET_TITLE_SETTING,
             {
+                settingType: 'customSelect',
+                settingName: 'displayMode',
+                displayName: 'Display Mode',
+                selectValues: [
+                    {
+                        name: 'Amount and All Categories',
+                        value: SafeToSpendDisplayMode.Full
+                    },
+                    {
+                        name: 'Amount Only',
+                        value: SafeToSpendDisplayMode.Summary
+                    }
+                ]
+            },
+            {
                 settingType: 'itemCountSelect',
                 settingName: 'startDay',
                 displayName: 'Period Start Day',
@@ -226,6 +241,7 @@ export const DESKTOP_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTy
             }
         ],
         defaultSettings: {
+            displayMode: SafeToSpendDisplayMode.Full,
             startDay: SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY,
             firstBalanceDate: ''
         },
@@ -306,6 +322,21 @@ export const DESKTOP_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTy
         dataRequirements: [
             OverviewWidgetDataRequirement.TransactionOverview,
             OverviewWidgetDataRequirement.SafeToSpendStatistics
+        ]
+    },
+    [OverviewWidgetType.SavingsGoals]: {
+        type: OverviewWidgetType.SavingsGoals,
+        name: 'Savings Goals',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING
+        ],
+        defaultSettings: {},
+        defaultWidth: 4,
+        defaultHeight: 4,
+        minWidth: 3,
+        minHeight: 3,
+        dataRequirements: [
+            OverviewWidgetDataRequirement.Accounts
         ]
     },
     [OverviewWidgetType.Reminders]: {
@@ -1186,6 +1217,15 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
             OverviewWidgetDataRequirement.TransactionOverview,
             OverviewWidgetDataRequirement.SafeToSpendStatistics
         ]
+    },
+    [OverviewWidgetType.SavingsGoals]: {
+        type: OverviewWidgetType.SavingsGoals,
+        name: 'Savings Goals',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING
+        ],
+        defaultSettings: {},
+        dataRequirements: []
     },
     [OverviewWidgetType.Reminders]: {
         type: OverviewWidgetType.Reminders,

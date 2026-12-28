@@ -31,6 +31,7 @@ import DebtSchedulePage from '@/views/mobile/debts/SchedulePage.vue';
 import DebtPlanPage from '@/views/mobile/debts/PlanPage.vue';
 import SummaryPage from '@/views/mobile/SummaryPage.vue';
 import AskPage from '@/views/mobile/AskPage.vue';
+import SavingsGoalPage from '@/views/mobile/SavingsGoalPage.vue';
 import ChartColorSchemeSettingsPage from '@/views/mobile/settings/ChartColorSchemeSettingsPage.vue';
 import AccountCategoryDisplayOrderSettingsPage from '@/views/mobile/settings/AccountCategoryDisplayOrderSettingsPage.vue';
 import ApplicationCloudSyncSettingsPage from '@/views/mobile/settings/ApplicationCloudSyncSettingsPage.vue';
@@ -298,6 +299,11 @@ const routes: Router.RouteParameters[] = [
     {
         path: '/summary',
         async: asyncResolve(SummaryPage),
+        beforeEnter: [checkLogin]
+    },
+    {
+        path: '/goal',
+        async: asyncResolve(SavingsGoalPage),
         beforeEnter: [checkLogin]
     },
     {

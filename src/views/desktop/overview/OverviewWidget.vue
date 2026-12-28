@@ -27,7 +27,11 @@
     <safe-to-spend-widget :loading="loading" :title="widgetTitle"
                           :start-day="widget.settings['startDay'] as number"
                           :first-balance-date="widget.settings['firstBalanceDate'] as string"
+                          :summary-only="widget.settings['displayMode'] === SafeToSpendDisplayMode.Summary"
                           v-else-if="widget.type === OverviewWidgetType.SafeToSpend" />
+
+    <savings-goals-widget :loading="loading" :title="widgetTitle"
+                          v-else-if="widget.type === OverviewWidgetType.SavingsGoals" />
 
     <budget-allocation-widget :loading="loading" :title="widgetTitle"
                               :start-day="widget.settings['startDay'] as number"
@@ -103,6 +107,7 @@ import MonthlyExpenseOverviewWidget from './widgets/MonthlyExpenseOverviewWidget
 import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget.vue';
 import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
 import SpendingChartWidget from './widgets/SpendingChartWidget.vue';
+import SavingsGoalsWidget from './widgets/SavingsGoalsWidget.vue';
 import BudgetAllocationWidget from './widgets/BudgetAllocationWidget.vue';
 import RemindersWidget from './widgets/RemindersWidget.vue';
 import AssetSummaryWidget from './widgets/AssetSummaryWidget.vue';
@@ -121,7 +126,8 @@ import { TransactionType } from '@/core/transaction.ts';
 import { TransactionCalendarHeatmapOutlierColorMode } from '@/core/chart.ts';
 import {
     type DesktopOverviewWidgetLayout,
-    OverviewWidgetType
+    OverviewWidgetType,
+    SafeToSpendDisplayMode
 } from '@/core/overview_layout.ts';
 
 const props = defineProps<{

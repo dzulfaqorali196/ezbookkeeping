@@ -125,29 +125,33 @@ export function useInstallmentBase() {
         return `/debt/add?action=pay&accountId=${item.account.id}&amount=${item.amount}`;
     }
 
-    async function saveInstallmentPlans(accountId: string, plans: InstallmentPlan[]): Promise<void> {
+    async function saveAccountComment(accountId: string, getComment: (comment: string) => string | null, tooLongMessage: string): Promise<void> {
         const parentId = accountsStore.allAccountsMap[accountId]?.parentId;
         const isSubAccount = !!parentId && parentId !== '0';
 
         // The whole group is sent to the server, so it has to be the latest one
         const account = await accountsStore.getAccount({ accountId: isSubAccount ? parentId : accountId });
-        const debtAccount = isSubAccount ? account.subAccounts?.find(item => item.id === accountId) : account;
+        const savedAccount = isSubAccount ? account.subAccounts?.find(item => item.id === accountId) : account;
 
-        if (!debtAccount) {
+        if (!savedAccount) {
             throw { message: 'Unable to save account' };
         }
 
-        const comment = getCommentWithInstallments(debtAccount.comment, plans);
+        const comment = getComment(savedAccount.comment);
 
         if (comment === null) {
-            throw { message: 'There are too many installments' };
-        } else if (comment === debtAccount.comment) {
+            throw { message: tooLongMessage };
+        } else if (comment === savedAccount.comment) {
             return;
         }
 
-        debtAccount.comment = comment;
+        savedAccount.comment = comment;
         await accountsStore.saveAccount({ account, subAccounts: account.subAccounts ?? [], isEdit: true, clientSessionId: generateRandomUUID() });
         await accountsStore.loadAllAccounts({ force: false });
+    }
+
+    function saveInstallmentPlans(accountId: string, plans: InstallmentPlan[]): Promise<void> {
+        return saveAccountComment(accountId, comment => getCommentWithInstallments(comment, plans), 'There are too many installments');
     }
 
     async function removePaidInstallments(accountId: string, amount: number): Promise<void> {
@@ -191,6 +195,7 @@ export function useInstallmentBase() {
         getDisplayShortYearMonth,
         getDisplayDaysLeft,
         getPayUrl,
+        saveAccountComment,
         saveInstallmentPlans,
         saveWithInstallments
     };

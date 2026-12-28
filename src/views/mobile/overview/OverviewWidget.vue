@@ -55,6 +55,8 @@
 
     <account-cards-widget :title="widgetTitle" v-else-if="widget.type === OverviewWidgetType.AccountCards" />
 
+    <savings-goals-widget :title="widgetTitle" v-else-if="widget.type === OverviewWidgetType.SavingsGoals" />
+
     <reminders-widget :title="widgetTitle" v-else-if="widget.type === OverviewWidgetType.Reminders" />
 
     <news-widget :title="widgetTitle" :show-title="widget.settings['showTitle'] as boolean"
@@ -112,6 +114,7 @@ import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
 import SafeToSpendHero from './widgets/SafeToSpendHero.vue';
 import AccountCardsWidget from './widgets/AccountCardsWidget.vue';
 import SpendingChartWidget from './widgets/SpendingChartWidget.vue';
+import SavingsGoalsWidget from './widgets/SavingsGoalsWidget.vue';
 import BudgetAllocationWidget from './widgets/BudgetAllocationWidget.vue';
 import QuickAddWidget from './widgets/QuickAddWidget.vue';
 import NewsWidget from './widgets/NewsWidget.vue';
