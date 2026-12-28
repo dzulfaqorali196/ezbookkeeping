@@ -18,6 +18,7 @@ import { useSettingsStore } from '@/stores/setting.ts';
 import { useEnvironmentsStore } from '@/stores/environment.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { useTokensStore } from '@/stores/token.ts';
+import { useTransactionsStore } from '@/stores/transaction.ts';
 import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 
 import { APPLICATION_LOGO_PATH } from '@/consts/asset.ts';
@@ -26,12 +27,15 @@ import { ThemeType } from '@/core/theme.ts';
 import { isFunction } from '@/lib/common.ts';
 import { isProduction } from '@/lib/version.ts';
 import { getTheme, isEnableSwipeBack, isEnableAnimate } from '@/lib/settings.ts';
+import { sendPendingTransactions, sentTransactionCount } from '@/lib/offline.ts';
 import { initMapProvider } from '@/lib/map/index.ts';
 import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { updateMapCacheExpiration, updateTransactionPictureCacheExpiration } from '@/lib/cache.ts';
 import { setExpenseAndIncomeAmountColor } from '@/lib/ui/common.ts';
 import { isiOSHomeScreenMode, isModalShowing, watchModalCloseRequest, setAppFontSize, useI18nUIComponents } from '@/lib/ui/mobile.ts';
 import logger from '@/lib/logger.ts';
+
+const SEND_INTERVAL: number = 30000;
 
 const { tt, getCurrentLanguageInfo, setLanguage, initLocale } = useI18n();
 const { showToast } = useI18nUIComponents();
@@ -42,6 +46,7 @@ const environmentsStore = useEnvironmentsStore();
 const userStore = useUserStore();
 const tokensStore = useTokensStore();
 const exchangeRatesStore = useExchangeRatesStore();
+const transactionsStore = useTransactionsStore();
 
 const f7params = ref<Framework7Parameters>({
     name: 'DIFI',
@@ -201,6 +206,21 @@ onMounted(() => {
         }
     }, true);
 });
+
+// The pages load everything again when these transactions are known to the server
+watch(sentTransactionCount, (count, previousCount) => {
+    transactionsStore.updateStatesAfterNewTransactions();
+    showToast(tt('format.misc.transactionsSent', { count: count - previousCount }));
+});
+
+function sendPendingTransactionsWhenVisible(): void {
+    if (document.visibilityState === 'visible' && isUserUnlocked()) {
+        sendPendingTransactions();
+    }
+}
+
+setInterval(sendPendingTransactionsWhenVisible, SEND_INTERVAL);
+document.addEventListener('visibilitychange', sendPendingTransactionsWhenVisible);
 
 watch(currentNotificationContent, (newValue) => {
     if (notification.value) {

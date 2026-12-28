@@ -599,6 +599,7 @@ import { type SetTransactionOptions } from '@/lib/transaction.ts';
 import { getCommentWithoutBill, isPaymentOfBill, parseBill } from '@/lib/bill.ts';
 import { getDebtPageParams, isDebtAccount } from '@/lib/debt.ts';
 import { isDebtsHidden } from '@/lib/debt_privacy.ts';
+import { isOffline, isPendingTransactionId, parseTypedTransaction } from '@/lib/offline.ts';
 import { saveCategoryUsage } from '@/lib/quick_entry.ts';
 import { isQuestion } from '@/lib/ask.ts';
 import {
@@ -1225,6 +1226,11 @@ function openDebtPage(params: string): void {
 
 // A payment also changes the installments of the debt, so removing only the transaction would not undo it
 function showAddedTransaction(savedTransaction: Transaction): void {
+    if (isPendingTransactionId(savedTransaction.id)) {
+        showToast('Saved on this device, it is sent when there is a connection', 4000);
+        return;
+    }
+
     if ([savedTransaction.sourceAccountId, savedTransaction.destinationAccountId].some(accountId => accountsStore.allAccountsMap[accountId]?.isLiability)) {
         showToast('You have added a new transaction');
         return;
@@ -1445,6 +1451,16 @@ function recognizeText(text: string): void {
     }).catch(error => {
         closeAllDialog();
         recognizing.value = false;
+
+        if (isOffline.value && !pageLeft && mode.value === TransactionEditPageMode.Add) {
+            const { amount, comment } = parseTypedTransaction(text);
+            const oldAmount = transaction.value.sourceAmount;
+            transaction.value.comment = comment;
+            transaction.value.sourceAmount = amount;
+            transactionsStore.setTransactionSuitableDestinationAmount(transaction.value as Transaction, oldAmount, amount);
+            showToast('There is no connection, so choose the category yourself', 4000);
+            return;
+        }
 
         if (!error.processed) {
             showToast(error.message || error);

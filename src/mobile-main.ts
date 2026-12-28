@@ -50,6 +50,7 @@ import '@vuepic/vue-datepicker/dist/main.css';
 import { getI18nOptions } from '@/locales/helpers.ts';
 
 import { enableDebtPrivacy } from '@/lib/debt_privacy.ts';
+import { enableOfflineMode } from '@/lib/offline.ts';
 import { saveQuickActionFromUrl } from '@/lib/quick_action.ts';
 
 import PinCodeInput from '@/components/common/PinCodeInput.vue';
@@ -142,6 +143,7 @@ Framework7.use([
 ]);
 
 enableDebtPrivacy();
+enableOfflineMode();
 saveQuickActionFromUrl();
 
 const app = createApp(App);

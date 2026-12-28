@@ -17,6 +17,7 @@ import {
 
 import { isFunction, isObject, isNumber } from './common.ts';
 import { clearLanguageMessagesCache } from './settings.ts';
+import { clearSavedResponses } from './offline.ts';
 import services from './services.ts';
 import logger from './logger.ts';
 
@@ -412,8 +413,9 @@ export function clearTransactionPictureCache(): Promise<void> {
     return clearFileCaches(FileCacheType.TransactionPictures);
 }
 
-export function clearAllUserCaches(): Promise<void> {
-    return clearFileCaches(
+export async function clearAllUserCaches(): Promise<void> {
+    await clearSavedResponses();
+    await clearFileCaches(
         FileCacheType.UserAvatars,
         FileCacheType.TransactionPictures,
         FileCacheType.CustomIcons

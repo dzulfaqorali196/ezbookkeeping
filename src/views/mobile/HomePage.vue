@@ -10,6 +10,7 @@
             </f7-nav-right>
         </f7-navbar>
 
+        <pending-transactions />
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
 
         <f7-toolbar tabbar icons bottom class="main-tabbar">
@@ -60,6 +61,7 @@
 import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/components/mobile/AIImageRecognitionSheet.vue';
 import AskFloating from '@/components/common/ask/AskFloating.vue';
 import AddMenuSheet from '@/components/mobile/AddMenuSheet.vue';
+import PendingTransactions from '@/components/mobile/PendingTransactions.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
 import { ref, computed, watch, nextTick, useTemplateRef, onMounted, onUnmounted } from 'vue';
@@ -68,6 +70,7 @@ import type { Router } from 'framework7/types';
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isModalShowing, markScrolledPage } from '@/lib/ui/mobile.ts';
 
+import { isOffline } from '@/lib/offline.ts';
 import { useRootStore } from '@/stores/index.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
@@ -209,7 +212,7 @@ function reload(done?: () => void): void {
     Promise.all(promises).then(() => {
         done?.();
 
-        if (force) {
+        if (force && !isOffline.value) {
             showToast('Data has been updated');
         }
     }).catch(error => {

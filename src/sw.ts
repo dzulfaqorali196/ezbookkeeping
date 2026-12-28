@@ -192,6 +192,7 @@ const SW_TRANSACTION_PICTURE_CACHE_NAME: string = 'ezbookkeeping-transaction-pic
 const SW_CUSTOM_ICON_CACHE_NAME: string = 'ezbookkeeping-custom-icon-cache';
 const SW_SHARE_CACHE_NAME: string = 'ezbookkeeping-share-cache';
 const SW_SELF_UPDATE_MARKER_CACHE_NAME: string = 'ezbookkeeping-self-update';
+const PAGE_TIMEOUT_SECONDS: number = 4;
 const SW_SHARE_IMAGE_URL_PATHNAME: string = '__share__image__';
 const SW_SHARE_IMAGE_PARAM_NAME: string = 'image';
 
@@ -275,6 +276,7 @@ registerRoute(
     /.*\/(mobile|mobile\/|desktop|desktop\/)$/,
     new NetworkFirst({
         cacheName: SW_CODE_CACHE_NAME,
+        networkTimeoutSeconds: PAGE_TIMEOUT_SECONDS,
         plugins: [ latestPagePlugin ]
     })
 );
@@ -283,6 +285,7 @@ registerRoute(
     /.*\/(mobile|mobile\/)#!\//,
     new NetworkFirst({
         cacheName: SW_CODE_CACHE_NAME,
+        networkTimeoutSeconds: PAGE_TIMEOUT_SECONDS,
         plugins: [ latestPagePlugin ]
     })
 );
@@ -291,6 +294,7 @@ registerRoute(
     /.*\/(desktop|desktop\/)#\//,
     new NetworkFirst({
         cacheName: SW_CODE_CACHE_NAME,
+        networkTimeoutSeconds: PAGE_TIMEOUT_SECONDS,
         plugins: [ latestPagePlugin ]
     })
 );
@@ -299,7 +303,17 @@ registerRoute(
     /.*\/(index\.html|mobile\.html|desktop\.html)/,
     new NetworkFirst({
         cacheName: SW_CODE_CACHE_NAME,
+        networkTimeoutSeconds: PAGE_TIMEOUT_SECONDS,
         plugins: [ latestPagePlugin ]
+    })
+);
+
+// The page does not start without it, so it is also needed when there is no connection
+registerRoute(
+    /.*\/server_settings\.js/,
+    new NetworkFirst({
+        cacheName: SW_CODE_CACHE_NAME,
+        networkTimeoutSeconds: PAGE_TIMEOUT_SECONDS
     })
 );
 

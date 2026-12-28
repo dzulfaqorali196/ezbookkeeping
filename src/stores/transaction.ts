@@ -797,6 +797,10 @@ export const useTransactionsStore = defineStore('transactions', () => {
         }
     }
 
+    function updateStatesAfterNewTransactions(): void {
+        updateStoreInvalidState({ transactionList: true, reconciliationStatement: true, accountList: true, overview: true, statistics: true, explorer: true });
+    }
+
     function resetTransactions(): void {
         transactionsFilter.value.dateType = DateRange.All.type;
         transactionsFilter.value.maxTime = 0;
@@ -1933,6 +1937,7 @@ export const useTransactionsStore = defineStore('transactions', () => {
         getCurrentMonthTransactionDailyTotalAmounts,
         setTransactionSuitableDestinationAmount,
         updateTransactionListInvalidState,
+        updateStatesAfterNewTransactions,
         updateTransactionReconciliationStatementInvalidState,
         resetTransactions,
         clearTransactions,
