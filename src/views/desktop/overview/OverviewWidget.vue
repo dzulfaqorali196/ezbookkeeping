@@ -29,6 +29,10 @@
                           :first-balance-date="widget.settings['firstBalanceDate'] as string"
                           v-else-if="widget.type === OverviewWidgetType.SafeToSpend" />
 
+    <budget-allocation-widget :loading="loading" :title="widgetTitle"
+                              :start-day="widget.settings['startDay'] as number"
+                              v-else-if="widget.type === OverviewWidgetType.BudgetAllocation" />
+
     <spending-chart-widget :loading="loading" :title="widgetTitle"
                            :chart="widget.settings['chart'] as string"
                            :start-day="widget.settings['startDay'] as number"
@@ -99,6 +103,7 @@ import MonthlyExpenseOverviewWidget from './widgets/MonthlyExpenseOverviewWidget
 import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget.vue';
 import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
 import SpendingChartWidget from './widgets/SpendingChartWidget.vue';
+import BudgetAllocationWidget from './widgets/BudgetAllocationWidget.vue';
 import RemindersWidget from './widgets/RemindersWidget.vue';
 import AssetSummaryWidget from './widgets/AssetSummaryWidget.vue';
 import PeriodIncomeExpenseWidget from './widgets/PeriodIncomeExpenseWidget.vue';

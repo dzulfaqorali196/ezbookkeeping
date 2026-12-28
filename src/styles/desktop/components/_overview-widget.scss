@@ -1,3 +1,16 @@
+.overview-widget,
+.layout-ask {
+    /** the colours of the components which are also used by the mobile app **/
+    --sp-accent: rgb(var(--v-theme-primary));
+    --sp-on-accent: rgb(var(--v-theme-on-primary));
+    --sp-text: rgb(var(--v-theme-on-surface));
+    --sp-muted: rgba(var(--v-theme-on-surface), 0.64);
+    --sp-track: rgba(var(--ebk-border), 0.14);
+    --sp-surface: rgb(var(--v-theme-surface));
+    --sp-raised: rgb(var(--ebk-surface-raised));
+    --sp-over: rgb(var(--v-theme-error));
+}
+
 .overview-widget {
     display: flex;
     flex-direction: column;

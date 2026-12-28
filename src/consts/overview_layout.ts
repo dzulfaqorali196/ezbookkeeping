@@ -284,6 +284,30 @@ export const DESKTOP_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTy
             OverviewWidgetDataRequirement.SafeToSpendStatistics
         ]
     },
+    [OverviewWidgetType.BudgetAllocation]: {
+        type: OverviewWidgetType.BudgetAllocation,
+        name: 'Budget of This Month',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING,
+            {
+                settingType: 'itemCountSelect',
+                settingName: 'startDay',
+                displayName: 'Period Start Day',
+                itemCountValues: SAFE_TO_SPEND_WIDGET_START_DAYS
+            }
+        ],
+        defaultSettings: {
+            startDay: SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY
+        },
+        defaultWidth: 8,
+        defaultHeight: 5,
+        minWidth: 4,
+        minHeight: 4,
+        dataRequirements: [
+            OverviewWidgetDataRequirement.TransactionOverview,
+            OverviewWidgetDataRequirement.SafeToSpendStatistics
+        ]
+    },
     [OverviewWidgetType.Reminders]: {
         type: OverviewWidgetType.Reminders,
         name: 'Upcoming Bills',
@@ -1142,6 +1166,26 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
         ],
         defaultSettings: {},
         dataRequirements: []
+    },
+    [OverviewWidgetType.BudgetAllocation]: {
+        type: OverviewWidgetType.BudgetAllocation,
+        name: 'Budget of This Month',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING,
+            {
+                settingType: 'itemCountSelect',
+                settingName: 'startDay',
+                displayName: 'Period Start Day',
+                itemCountValues: SAFE_TO_SPEND_WIDGET_START_DAYS
+            }
+        ],
+        defaultSettings: {
+            startDay: SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY
+        },
+        dataRequirements: [
+            OverviewWidgetDataRequirement.TransactionOverview,
+            OverviewWidgetDataRequirement.SafeToSpendStatistics
+        ]
     },
     [OverviewWidgetType.Reminders]: {
         type: OverviewWidgetType.Reminders,

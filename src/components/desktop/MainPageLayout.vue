@@ -172,12 +172,15 @@
             <v-progress-circular indeterminate></v-progress-circular>
         </v-overlay>
 
+        <ask-floating class="layout-ask" />
+
         <switch-to-mobile-dialog v-model:show="showMobileQrCode" />
         <about-dialog v-model:show="showAboutDialog" />
     </div>
 </template>
 
 <script setup lang="ts">
+import AskFloating from '@/components/common/ask/AskFloating.vue';
 import AboutDialog from '@/views/desktop/common/dialogs/AboutDialog.vue';
 
 import { ref, computed } from 'vue';

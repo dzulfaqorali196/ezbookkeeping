@@ -42,14 +42,3 @@ const { days, summary, period, categories, displayCategoryTotal } = useSpendingC
 
 const activeTab = ref<'days' | 'period' | 'categories'>('days');
 </script>
-
-<style>
-.spending-chart-widget {
-    --sp-accent: var(--f7-theme-color);
-    --sp-text: var(--f7-text-color);
-    --sp-muted: var(--ebk-muted-text-color);
-    --sp-track: var(--f7-list-item-border-color);
-    --sp-surface: var(--ebk-surface-color);
-    --sp-over: var(--ebk-over-color);
-}
-</style>

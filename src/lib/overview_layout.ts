@@ -286,7 +286,7 @@ export function getOverviewSafeToSpendStartDays(layout: OverviewLayoutBase): num
     const startDays: number[] = [];
 
     for (const widget of layout.widgets) {
-        if (widget.type !== OverviewWidgetType.SafeToSpend && widget.type !== OverviewWidgetType.SpendingChart) {
+        if (![OverviewWidgetType.SafeToSpend, OverviewWidgetType.SpendingChart, OverviewWidgetType.BudgetAllocation].includes(widget.type)) {
             continue;
         }
 

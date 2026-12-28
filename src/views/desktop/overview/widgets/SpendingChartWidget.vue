@@ -41,13 +41,6 @@ const { days, summary, period, categories, displayCategoryTotal } = useSpendingC
 
 <style>
 .overview-widget.spending-chart-widget {
-    --sp-accent: rgb(var(--v-theme-primary));
-    --sp-text: rgb(var(--v-theme-on-surface));
-    --sp-muted: rgba(var(--v-theme-on-surface), 0.64);
-    --sp-track: rgba(var(--ebk-border), 0.14);
-    --sp-surface: rgb(var(--v-theme-surface));
-    --sp-over: rgb(var(--v-theme-error));
-
     .overview-widget__body {
         display: flex;
         flex-direction: column;

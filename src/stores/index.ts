@@ -11,6 +11,7 @@ import { useTransactionTemplatesStore } from './transactionTemplate.ts';
 import { useTransactionsStore } from './transaction.ts';
 import { useOverviewStore } from './overview.ts';
 import { useStatisticsStore } from './statistics.ts';
+import { useAskStore } from './ask.ts';
 import { useExplorersStore } from './explorer.ts';
 import { useUserCustomIconsStore } from './userCustomIcon.ts';
 import { useImportPresetsStore } from './importPreset.ts';
@@ -55,6 +56,7 @@ export const useRootStore = defineStore('root', () => {
     const transactionsStore = useTransactionsStore();
     const overviewStore = useOverviewStore();
     const statisticsStore = useStatisticsStore();
+    const askStore = useAskStore();
     const explorersStore = useExplorersStore();
     const exchangeRatesStore = useExchangeRatesStore();
     const userCustomIconsStore = useUserCustomIconsStore();
@@ -63,6 +65,7 @@ export const useRootStore = defineStore('root', () => {
     const currentNotification = ref<string | null>(null);
 
     function resetFinancialData(): void {
+        askStore.resetMessages();
         explorersStore.resetTransactionExplorers();
         statisticsStore.resetTransactionStatistics();
         overviewStore.resetTransactionOverview();

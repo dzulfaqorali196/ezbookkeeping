@@ -42,6 +42,10 @@
                           :display-mode="widget.settings['displayMode'] as SafeToSpendDisplayMode"
                           v-else-if="widget.type === OverviewWidgetType.SafeToSpend" />
 
+    <budget-allocation-widget :loading="loading" :title="widgetTitle"
+                              :start-day="widget.settings['startDay'] as number"
+                              v-else-if="widget.type === OverviewWidgetType.BudgetAllocation" />
+
     <spending-chart-widget :loading="loading" :title="widgetTitle"
                            :show-title="widget.settings['showTitle'] as boolean"
                            :start-day="widget.settings['startDay'] as number"
@@ -108,6 +112,7 @@ import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
 import SafeToSpendHero from './widgets/SafeToSpendHero.vue';
 import AccountCardsWidget from './widgets/AccountCardsWidget.vue';
 import SpendingChartWidget from './widgets/SpendingChartWidget.vue';
+import BudgetAllocationWidget from './widgets/BudgetAllocationWidget.vue';
 import QuickAddWidget from './widgets/QuickAddWidget.vue';
 import NewsWidget from './widgets/NewsWidget.vue';
 import RemindersWidget from './widgets/RemindersWidget.vue';

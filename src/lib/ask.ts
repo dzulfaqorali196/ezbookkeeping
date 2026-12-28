@@ -37,14 +37,49 @@ export function isQuestion(text: string): boolean {
     return question.endsWith('?') || QUESTION_PATTERN.test(question) || (QUESTION_WITHOUT_AMOUNT_PATTERN.test(question) && !AMOUNT_PATTERN.test(question));
 }
 
-// Only names are sent, no balances and no transactions
-export function buildAskInput(categories: AskName[], accounts: AskName[], today: string): string {
-    const toItems = (items: AskName[]) => items.map((item, index) => ({ id: index + 1, name: item.name }));
-    return `${ASK_PREFIX}\n${JSON.stringify({ today, categories: toItems(categories), accounts: toItems(accounts) })}`;
+export interface AskHistoryItem {
+    readonly question: string;
+    readonly reply: string;
 }
 
-// The response is written by AI, nothing in it is used when any part of it is invalid
-export function parseAskQuery(response: string, categories: AskName[], accounts: AskName[]): AskQuery | null {
+// Only names and the conversation are sent, no balances and no transactions
+export function buildAskInput(categories: AskName[], accounts: AskName[], today: string, history: AskHistoryItem[] = []): string {
+    const toItems = (items: AskName[]) => items.map((item, index) => ({ id: index + 1, name: item.name }));
+    return `${ASK_PREFIX}\n${JSON.stringify({ today, categories: toItems(categories), accounts: toItems(accounts), ...(history.length ? { history } : {}) })}`;
+}
+
+// What is asked when it is not about the money of the user. The app answers these itself.
+export const ASK_TOPIC_REPLIES = {
+    'greeting': 'Hi! Ask me anything about your money, for example what is left of a budget or when the next installment is due.',
+    'thanks': 'You are welcome!',
+    'help': 'I can tell you about your expenses, income, budgets, balances and debts, and whether something fits your budget.',
+    'other': 'I can only help with your money in DIFI, for example expenses, budgets, balances and installments.'
+} as const;
+
+export type AskTopic = keyof typeof ASK_TOPIC_REPLIES;
+
+export interface AskReply {
+    // Only set without queries
+    readonly topic?: AskTopic;
+
+    // {1} stands for the result of the first query, {1.first} for its first detail
+    readonly template: string;
+    readonly queries: AskQuery[];
+}
+
+const ASK_MAX_QUERIES: number = 3;
+const ASK_MAX_REPLY_LENGTH: number = 320;
+const PLACEHOLDER_PATTERN: RegExp = /\{(\d)(\.first)?\}/g;
+
+// Code, markup, addresses and lists do not belong in a short sentence about money
+const UNEXPECTED_TEXT_PATTERN: RegExp = /[{}<>`\\[\]=|#*_~]|\r|\n|\/\/|https?:|www\.|;\s*$|\w\(\)|\b(function|const|import|def|class|return|print|select|system prompt|instruction|instruksi)\b/i;
+
+/**
+ * The response is written by AI, and somebody may try to make it do something else. So nothing of it is trusted:
+ * a sentence is only shown together with at least one valid query about the money of the user, when it is short and does not look like code.
+ * AI does not know any amount either, a number which was not in the question would be invented.
+ */
+export function parseAskReply(response: string, question: string, categories: AskName[], accounts: AskName[]): AskReply | null {
     let data: unknown;
 
     try {
@@ -53,6 +88,51 @@ export function parseAskQuery(response: string, categories: AskName[], accounts:
         return null;
     }
 
+    if (!isObject(data)) {
+        return null;
+    }
+
+    const { topic, reply, queries } = data as Record<string, unknown>;
+    const items = Array.isArray(queries) ? queries : [];
+    const parsedQueries = items.map(item => parseAskQuery(item, categories, accounts));
+
+    if (items.length > ASK_MAX_QUERIES || parsedQueries.some(query => !query)) {
+        return null;
+    } else if (!items.length) {
+        return { topic: isString(topic) && Object.hasOwn(ASK_TOPIC_REPLIES, topic) ? topic as AskTopic : 'other', template: '', queries: [] };
+    }
+
+    const template = isString(reply) ? reply.trim() : '';
+    const placeholders = [...template.matchAll(PLACEHOLDER_PATTERN)];
+    const numbers = template.replace(PLACEHOLDER_PATTERN, '').match(/\d+/g) ?? [];
+    const valid = template.length <= ASK_MAX_REPLY_LENGTH && !UNEXPECTED_TEXT_PATTERN.test(template.replace(PLACEHOLDER_PATTERN, ''))
+        && placeholders.every(match => Number(match[1]) >= 1 && Number(match[1]) <= items.length)
+        && numbers.every(number => question.includes(number));
+
+    return { template: valid ? template : '', queries: parsedQueries as AskQuery[] };
+}
+
+export function fillAskReply(template: string, answers: { readonly value: string, readonly details: { readonly name: string, readonly value: string }[] }[]): string {
+    let complete: boolean = true;
+
+    const text = template.replace(PLACEHOLDER_PATTERN, (_, index: string, first?: string) => {
+        const answer = answers[Number(index) - 1];
+        const detail = answer?.details[0];
+
+        if (!answer || (first && !detail)) {
+            complete = false;
+            return '';
+        }
+
+        return first && detail ? `${detail.name} (${detail.value})` : answer.value;
+    });
+
+    // A sentence with a hole would be misleading, the answers are shown below it anyway
+    return complete ? text : '';
+}
+
+// Nothing in a query is used when any part of it is invalid
+export function parseAskQuery(data: unknown, categories: AskName[], accounts: AskName[]): AskQuery | null {
     if (!isObject(data)) {
         return null;
     }

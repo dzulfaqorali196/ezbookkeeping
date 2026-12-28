@@ -1,5 +1,3 @@
-import { ref } from 'vue';
-
 import { useI18n } from '@/locales/helpers.ts';
 import { usePeriodSummaryBase } from './PeriodSummaryBase.ts';
 import { useInstallmentBase } from './debts/InstallmentBase.ts';
@@ -11,6 +9,7 @@ import { useUserStore } from '@/stores/user.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 import { useOverviewStore } from '@/stores/overview.ts';
+import { type AskAnswer, useAskStore } from '@/stores/ask.ts';
 
 import { CategoryType } from '@/core/category.ts';
 import { DateRange } from '@/core/datetime.ts';
@@ -30,20 +29,13 @@ import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { getOwedAmount, isDebtAccount, isNewDebtCategory } from '@/lib/debt.ts';
 import { calculatePayoff, getHighestMonthlyInstallments, getSuggestedMonthlyAmount } from '@/lib/installment.ts';
 import { getPayoffMonthlyAmount } from '@/lib/payoff_setting.ts';
-import { type AskName, type AskQuery, type AskRange, buildAskInput, parseAskQuery } from '@/lib/ask.ts';
+import { type AskName, type AskQuery, type AskRange, buildAskInput, ASK_TOPIC_REPLIES, fillAskReply, parseAskReply } from '@/lib/ask.ts';
 import services from '@/lib/services.ts';
 import logger from '@/lib/logger.ts';
 
 const ASK_MAX_ITEMS: number = 5;
 const ASK_RETRY_DELAY: number = 3000;
-
-export interface AskAnswer {
-    readonly title: string;
-    readonly value: string;
-    readonly tone?: 'good' | 'bad';
-    readonly details: { readonly name: string, readonly value: string }[];
-    readonly link?: string;
-}
+const ASK_HISTORY_LENGTH: number = 4;
 
 const RANGE_NAMES: Record<AskRange, string> = {
     'today': 'Today',
@@ -72,7 +64,7 @@ export function useAskPageBase() {
     const transactionCategoriesStore = useTransactionCategoriesStore();
     const overviewStore = useOverviewStore();
 
-    const answer = ref<AskAnswer | null>(null);
+    const askStore = useAskStore();
 
     function getAskCategories(): AskName[] {
         return [CategoryType.Expense, CategoryType.Income].flatMap(type => transactionCategoriesStore.allTransactionCategories[type] ?? []).filter(category => !category.hidden)
@@ -256,9 +248,34 @@ export function useAskPageBase() {
         };
     }
 
-    async function ask(question: string): Promise<void> {
+    function getAnswer(query: AskQuery): AskAnswer | Promise<AskAnswer> {
+        switch (query.intent) {
+            case 'budget_left':
+            case 'afford':
+                return getBudgetAnswer(query);
+            case 'balance':
+            case 'debt':
+                return getAccountAnswer(query);
+            case 'next_installment':
+                return getInstallmentAnswer(query);
+            case 'payoff':
+                return getPayoffAnswer(query);
+            default:
+                return getSummaryAnswer(query);
+        }
+    }
+
+    function getHistory(): { question: string, reply: string }[] {
+        const messages = askStore.messages;
+
+        return messages.flatMap((message, index) => {
+            const next = messages[index + 1];
+            return message.fromUser && next && !next.fromUser && next.template ? [{ question: message.text, reply: next.template }] : [];
+        }).slice(-ASK_HISTORY_LENGTH);
+    }
+
+    async function getReply(question: string, history: { question: string, reply: string }[]): Promise<{ text: string, template: string, answers: AskAnswer[] }> {
         updateToday();
-        answer.value = null;
 
         await Promise.all([
             accountsStore.loadAllAccounts({ force: true }),
@@ -275,7 +292,7 @@ export function useAskPageBase() {
         const sendQuestion = () => services.generateCode({
             type: BudgetPlanAssistantType.BudgetPlan,
             userPrompt: question,
-            code: buildAskInput(categories, accounts, today.value)
+            code: buildAskInput(categories, accounts, today.value, history)
         });
         // The free AI is sometimes busy for a moment
         const response = await sendQuestion().catch(() => new Promise(resolve => setTimeout(resolve, ASK_RETRY_DELAY)).then(sendQuestion)).catch(error => {
@@ -285,39 +302,55 @@ export function useAskPageBase() {
 
         const generated = response.data?.result;
 
+        // The reason is written freely by AI, so it is never shown
         if (generated?.failureReason) {
-            throw { message: generated.failureReason };
+            return { text: tt(ASK_TOPIC_REPLIES.other), template: '', answers: [] };
         }
 
-        const query = generated ? parseAskQuery(generated.code, categories, accounts) : null;
+        const reply = generated ? parseAskReply(generated.code, question, categories, accounts) : null;
 
-        if (!query || (isDebtsHidden() && ['debt', 'next_installment', 'payoff'].includes(query.intent))) {
+        if (!reply || (isDebtsHidden() && reply.queries.some(query => ['debt', 'next_installment', 'payoff'].includes(query.intent)))) {
             throw { message: 'This question cannot be answered yet' };
         }
 
-        switch (query.intent) {
-            case 'budget_left':
-            case 'afford':
-                answer.value = getBudgetAnswer(query);
-                break;
-            case 'balance':
-            case 'debt':
-                answer.value = getAccountAnswer(query);
-                break;
-            case 'next_installment':
-                answer.value = getInstallmentAnswer(query);
-                break;
-            case 'payoff':
-                answer.value = getPayoffAnswer(query);
-                break;
-            default:
-                answer.value = await getSummaryAnswer(query);
+        if (reply.topic) {
+            return { text: tt(ASK_TOPIC_REPLIES[reply.topic]), template: '', answers: [] };
+        }
+
+        const answers = await Promise.all(reply.queries.map(query => getAnswer(query)));
+        return { text: fillAskReply(reply.template, answers), template: reply.template, answers };
+    }
+
+    async function ask(text: string): Promise<void> {
+        const question = text.trim();
+
+        if (!question || askStore.asking) {
+            return;
+        }
+
+        const history = getHistory();
+        askStore.addMessage({ fromUser: true, text: question, answers: [] });
+        askStore.asking = true;
+
+        const { messages } = askStore;
+
+        try {
+            const reply = await getReply(question, history);
+
+            // The conversation may have been cleared in the meantime
+            if (askStore.messages === messages) {
+                askStore.addMessage({ fromUser: false, ...reply });
+            }
+        } catch (error) {
+            if (askStore.messages === messages) {
+                askStore.addMessage({ fromUser: false, text: tt((error as { message?: string }).message || 'An error occurred'), answers: [], failed: true });
+            }
+        } finally {
+            askStore.asking = false;
         }
     }
 
     return {
-        // states
-        answer,
         // functions
         ask
     };

@@ -42,6 +42,10 @@
             </f7-link>
         </f7-toolbar>
 
+        <template #fixed>
+            <ask-floating ref="askFloating" linkable class="home-ask" @navigate="f7router.navigate($event)" />
+        </template>
+
         <add-menu-sheet :templates="allNormalTransactionTemplates"
                         v-model:show="showAddMenuSheet"
                         @navigate="onNavigate"/>
@@ -54,6 +58,7 @@
 
 <script setup lang="ts">
 import AIImageRecognitionSheet, { type AIImageRecognitionResult } from '@/components/mobile/AIImageRecognitionSheet.vue';
+import AskFloating from '@/components/common/ask/AskFloating.vue';
 import AddMenuSheet from '@/components/mobile/AddMenuSheet.vue';
 import OverviewDashboard from './overview/OverviewDashboard.vue';
 
@@ -595,6 +600,29 @@ init();
     font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.02em;
+}
+
+.home-ask {
+    --ask-bottom: calc(var(--f7-tabbar-icons-height, 60px) + var(--f7-safe-area-bottom) + 22px);
+    --ask-side: 16px;
+}
+
+/** the last card can be scrolled out from under the button **/
+.home-page .page-content:has(+ .home-ask),
+.home-page:has(.home-ask) > .page-content {
+    padding-bottom: calc(var(--f7-page-toolbar-bottom-offset, 0px) + var(--f7-safe-area-bottom) + 84px);
+}
+
+.home-ask .ask-panel {
+    inset-block-end: calc(max(var(--f7-safe-area-bottom) + 12px, var(--ask-keyboard-height) + 8px));
+    inset-inline-end: 12px;
+    max-width: calc(100vw - 24px);
+    height: min(560px, 72dvh);
+    max-height: calc(100dvh - var(--ask-keyboard-height) - 24px);
+}
+
+.home-ask.expanded .ask-panel {
+    height: calc(100dvh - 24px);
 }
 
 .home-navbar .home-title > span {

@@ -86,6 +86,18 @@
     --ebk-amount-color-blue: 122, 170, 232;
 }
 
+/** the colours of the components which are also used by the website **/
+.ios .page {
+    --sp-accent: var(--f7-theme-color);
+    --sp-on-accent: var(--ebk-on-theme-color);
+    --sp-text: var(--f7-text-color);
+    --sp-muted: var(--ebk-muted-text-color);
+    --sp-track: var(--f7-list-item-border-color);
+    --sp-surface: var(--ebk-surface-color);
+    --sp-raised: var(--ebk-raised-surface-color);
+    --sp-over: var(--ebk-over-color);
+}
+
 body {
     /** digits of the same width, so amounts below each other are aligned and do not jump while they change **/
     font-variant-numeric: tabular-nums;
