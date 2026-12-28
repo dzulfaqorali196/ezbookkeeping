@@ -47,7 +47,11 @@ const { today, dueInstallments, updateToday, getPayUrl } = installmentBase;
 const { dueBills, setBillPaid } = useBillBase(installmentBase);
 const { periodSettings, getPeriod } = usePeriodSummaryBase();
 
-const visibleItems = computed<(DueInstallment | DueBill)[]>(() => getNextInstallments([...dueInstallments.value, ...dueBills.value].sort((a, b) => a.date.localeCompare(b.date))));
+const visibleItems = computed<(DueInstallment | DueBill)[]>(() => {
+    const bills = [...dueBills.value].sort((a, b) => a.date.localeCompare(b.date));
+    // The next debt and the next bill are always shown
+    return [...getNextInstallments(dueInstallments.value), ...getNextInstallments(bills)].sort((a, b) => a.date.localeCompare(b.date));
+});
 
 const showSummary = computed<boolean>(() => {
     const startDate = getPeriod(0).startDate;

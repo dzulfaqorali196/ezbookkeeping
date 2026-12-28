@@ -191,6 +191,7 @@ const SW_USER_AVATAR_CACHE_NAME: string = 'ezbookkeeping-user-avatar-cache';
 const SW_TRANSACTION_PICTURE_CACHE_NAME: string = 'ezbookkeeping-transaction-picture-cache';
 const SW_CUSTOM_ICON_CACHE_NAME: string = 'ezbookkeeping-custom-icon-cache';
 const SW_SHARE_CACHE_NAME: string = 'ezbookkeeping-share-cache';
+const SW_SELF_UPDATE_MARKER_CACHE_NAME: string = 'ezbookkeeping-self-update';
 const SW_SHARE_IMAGE_URL_PATHNAME: string = '__share__image__';
 const SW_SHARE_IMAGE_PARAM_NAME: string = 'image';
 
@@ -227,6 +228,30 @@ const customIconCacheConfig: AuthenticatedImageCacheConfig = {
     imageRequestStripTokenPlugin: new AuthenticatedImageRequestStripTokenPlugin()
 };
 
+// The server does not tell how long a page may be kept, so the browser guesses a few hours and an old version would stay
+const latestPagePlugin: WorkboxPlugin = {
+    requestWillFetch: async ({ request }) => new Request(request.url, { cache: 'no-cache', credentials: 'same-origin' })
+};
+
+// Versions before this one do not look for updates themselves, so they are loaded again once
+self.addEventListener('activate', (event: ExtendableEvent) => {
+    event.waitUntil((async (): Promise<void> => {
+        if (await caches.has(SW_SELF_UPDATE_MARKER_CACHE_NAME)) {
+            return;
+        }
+
+        const updated = await caches.has(SW_CODE_CACHE_NAME);
+        await caches.open(SW_SELF_UPDATE_MARKER_CACHE_NAME);
+
+        if (updated) {
+            await self.clients.claim();
+            const clients = await self.clients.matchAll({ type: 'window' });
+            // Not awaited, the page is only answered after this event has ended
+            clients.forEach(client => void client.navigate(client.url).catch(() => null));
+        }
+    })());
+});
+
 self.skipWaiting();
 clientsClaim();
 precacheAndRoute(self.__WB_MANIFEST);
@@ -250,6 +275,7 @@ registerRoute(
     /.*\/(mobile|mobile\/|desktop|desktop\/)$/,
     new NetworkFirst({
         cacheName: SW_CODE_CACHE_NAME,
+        plugins: [ latestPagePlugin ]
     })
 );
 
@@ -257,6 +283,7 @@ registerRoute(
     /.*\/(mobile|mobile\/)#!\//,
     new NetworkFirst({
         cacheName: SW_CODE_CACHE_NAME,
+        plugins: [ latestPagePlugin ]
     })
 );
 
@@ -264,6 +291,7 @@ registerRoute(
     /.*\/(desktop|desktop\/)#\//,
     new NetworkFirst({
         cacheName: SW_CODE_CACHE_NAME,
+        plugins: [ latestPagePlugin ]
     })
 );
 
@@ -271,6 +299,7 @@ registerRoute(
     /.*\/(index\.html|mobile\.html|desktop\.html)/,
     new NetworkFirst({
         cacheName: SW_CODE_CACHE_NAME,
+        plugins: [ latestPagePlugin ]
     })
 );
 

@@ -36,6 +36,8 @@ export interface CommonSpendingChartWidgetProps {
     loading: boolean;
     title?: string;
     startDay: number;
+    // The website shows each chart in its own card
+    chart?: string;
 }
 
 export interface SpendingChartDay {
@@ -282,7 +284,7 @@ export function useSpendingChartWidgetBase(props: CommonSpendingChartWidgetProps
     function loadBudgetDailyAmounts(): void {
         const currentStatistics = statistics.value;
 
-        if (!currentStatistics || !result.value) {
+        if (!currentStatistics || !result.value || (props.chart && props.chart !== 'period')) {
             return;
         }
 

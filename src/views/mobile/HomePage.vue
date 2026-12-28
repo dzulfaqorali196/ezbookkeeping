@@ -61,7 +61,7 @@ import { ref, computed, watch, nextTick, useTemplateRef, onMounted, onUnmounted 
 import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
-import { useI18nUIComponents, markScrolledPage } from '@/lib/ui/mobile.ts';
+import { useI18nUIComponents, isModalShowing, markScrolledPage } from '@/lib/ui/mobile.ts';
 
 import { useRootStore } from '@/stores/index.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
@@ -96,6 +96,7 @@ import { isUserLogined, isUserUnlocked } from '@/lib/userstate.ts';
 import { isTransactionFromAITextRecognitionEnabled } from '@/lib/server_settings.ts';
 import { isDebtsHidden, setDebtsHidden, withRememberedResponses } from '@/lib/debt_privacy.ts';
 import { isEnableAnimate } from '@/lib/settings.ts';
+import { reloadWhenUpdated } from '@/lib/app_update.ts';
 import { takeQuickAction } from '@/lib/quick_action.ts';
 import { getShareCacheImageBlob } from '@/lib/cache.ts';
 import logger from '@/lib/logger.ts';
@@ -464,6 +465,11 @@ function onNavigate(type: MobileOverviewWidgetNavigationType, path?: string): vo
     }
 }
 
+// Nothing can be lost here, so this is the only page which is replaced by a new version
+function checkForUpdate(): void {
+    reloadWhenUpdated('mobile', () => pageShown.value && !isModalShowing() && !switching);
+}
+
 function reloadOutdatedData(): void {
     accountsStore.loadAllAccounts({ force: false }).catch(error => logger.warn('failed to reload the accounts', error));
     reload();
@@ -471,6 +477,7 @@ function reloadOutdatedData(): void {
 
 function onPageAfterIn(): void {
     pageShown.value = true;
+    checkForUpdate();
 
     if (!loading.value) {
         reloadOutdatedData();
@@ -479,6 +486,10 @@ function onPageAfterIn(): void {
 
 // An installed app stays open in the background, the data may be from another day or changed on another device when it is shown again
 function onVisibilityChange(): void {
+    if (document.visibilityState === 'visible') {
+        checkForUpdate();
+    }
+
     if (document.visibilityState === 'visible' && !loading.value && isUserLogined() && isUserUnlocked()) {
         overviewStore.updateTransactionOverviewInvalidState(true);
 
