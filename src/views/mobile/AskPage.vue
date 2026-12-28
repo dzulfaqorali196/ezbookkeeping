@@ -9,7 +9,7 @@
         </f7-navbar>
         <div class="ask-page-body">
             <small class="ask-notice">{{ tt('Only the conversation and the names of categories and accounts are sent to AI. The amounts are calculated by the app.') }}</small>
-            <ask-chat linkable :messages="askStore.messages" :asking="askStore.asking" :examples="getAskExamples(6)" @send="ask" @open="f7router.navigate($event)" />
+            <ask-chat linkable :messages="askStore.messages" :asking="askStore.asking" :examples="getAskExamples()" @send="ask" @open="f7router.navigate($event)" />
         </div>
     </f7-page>
 </template>

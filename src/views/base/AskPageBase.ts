@@ -218,6 +218,7 @@ export function useAskPageBase() {
         return {
             title: `${tt('Next Installment')} · ${next.account.name}`,
             value: `${next.displayAmount} · ${next.displayDaysLeft}`,
+            sentenceValue: `${next.displayDate} (${next.displayAmount})`,
             tone: next.daysLeft < 0 ? 'bad' : undefined,
             details: items.slice(1, ASK_MAX_ITEMS).map(item => ({ name: `${item.account.name} · ${item.displayDate}`, value: item.displayAmount })),
             link: '/debt'
@@ -242,6 +243,7 @@ export function useAskPageBase() {
         return {
             title: query.accountId ? tt('format.misc.debtTo', { name: accountsStore.allAccountsMap[query.accountId]?.name ?? '' }) : tt('Payoff Plan'),
             value: finished && finishMonth ? tt('format.misc.paidOffIn', { month: getDisplayMonth(finishMonth) }) : tt('Not paid off within 20 years'),
+            sentenceValue: finished && finishMonth ? getDisplayMonth(finishMonth) : undefined,
             tone: finished ? undefined : 'bad',
             details: [{ name: tt('Money for debts each month'), value: getBalanceText(monthlyAmount, userStore.currentUserDefaultCurrency) }],
             link: '/debt/plan'

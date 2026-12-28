@@ -76,3 +76,7 @@ describe('questions', () => {
         expect(reply({ reply: 'Oke', queries: Array(4).fill({ intent: 'spending' }) })).toBeNull();
     });
 });
+
+test('fillAskReply writes a value the way it fits in a sentence', () => {
+    expect(fillAskReply('Lunas {1}.', [{ value: 'Lunas Januari 2029', sentenceValue: 'Januari 2029', details: [] }])).toBe('Lunas Januari 2029.');
+});

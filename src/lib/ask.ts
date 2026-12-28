@@ -112,7 +112,7 @@ export function parseAskReply(response: string, question: string, categories: As
     return { template: valid ? template : '', queries: parsedQueries as AskQuery[] };
 }
 
-export function fillAskReply(template: string, answers: { readonly value: string, readonly details: { readonly name: string, readonly value: string }[] }[]): string {
+export function fillAskReply(template: string, answers: { readonly value: string, readonly sentenceValue?: string, readonly details: { readonly name: string, readonly value: string }[] }[]): string {
     let complete: boolean = true;
 
     const text = template.replace(PLACEHOLDER_PATTERN, (_, index: string, first?: string) => {
@@ -124,7 +124,7 @@ export function fillAskReply(template: string, answers: { readonly value: string
             return '';
         }
 
-        return first && detail ? `${detail.name} (${detail.value})` : answer.value;
+        return first && detail ? `${detail.name} (${detail.value})` : (answer.sentenceValue ?? answer.value);
     });
 
     // A sentence with a hole would be misleading, the answers are shown below it anyway

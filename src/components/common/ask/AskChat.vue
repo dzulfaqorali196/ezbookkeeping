@@ -13,11 +13,15 @@
             <div class="ask-chat-message" v-if="asking"><div class="ask-chat-bubble ask-chat-typing" :aria-label="tt('Loading...')"><i></i><i></i><i></i></div></div>
         </div>
         <slot name="welcome" v-if="!messages.length && !asking" />
-        <div class="ask-chat-examples" v-if="!messages.length">
-            <button type="button" :key="example" v-for="example in examples" :disabled="asking" @click="emit('send', tt(example))">{{ tt(example) }}</button>
+        <div class="ask-chat-examples" v-if="suggestions.length && !asking">
+            <div class="ask-chat-examples-title">
+                <span>{{ tt('Examples you can use') }}</span>
+                <button type="button" @click="page++">{{ tt('Others') }}</button>
+            </div>
+            <button type="button" class="ask-chat-example" :class="{ 'chosen': text === suggestion }" :key="suggestion" v-for="suggestion in suggestions" @click="choose(suggestion)">{{ suggestion }}</button>
         </div>
         <form class="ask-chat-form" @submit.prevent="send">
-            <input type="text" enterkeyhint="send" autocomplete="off" maxlength="300" :placeholder="tt('Ask about your money')" :aria-label="tt('Ask about your money')" v-model="text" />
+            <input ref="input" type="text" enterkeyhint="send" autocomplete="off" maxlength="300" :placeholder="tt('Ask about your money')" :aria-label="tt('Ask about your money')" v-model="text" />
             <button type="submit" :disabled="!text.trim() || asking" :aria-label="tt('Ask')">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V6M6 11.5 12 5.5l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
             </button>
@@ -26,10 +30,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick, onMounted, useTemplateRef } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, useTemplateRef } from 'vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import type { AskMessage } from '@/stores/ask.ts';
+
+import { getSuggestions } from '@/lib/ask_examples.ts';
+
+const EXAMPLES_COUNT: number = 5;
+const EXAMPLES_COUNT_IN_CONVERSATION: number = 2;
 
 const props = defineProps<{
     messages: AskMessage[];
@@ -47,7 +56,21 @@ const emit = defineEmits<{
 const { tt } = useI18n();
 
 const messageList = useTemplateRef<HTMLElement>('messageList');
+const input = useTemplateRef<HTMLInputElement>('input');
 const text = ref<string>('');
+const page = ref<number>(0);
+
+const suggestions = computed<string[]>(() => getSuggestions(props.examples.map(example => tt(example)), props.messages.filter(message => message.fromUser).map(message => message.text),
+    props.messages.length ? EXAMPLES_COUNT_IN_CONVERSATION : EXAMPLES_COUNT, page.value));
+
+// It can still be changed before it is sent. On a phone the keyboard would cover the conversation, so it is only opened by a tap on the box.
+function choose(suggestion: string): void {
+    text.value = suggestion;
+
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        input.value?.focus();
+    }
+}
 
 // "Rp" does not stay alone at the end of a line
 function keepAmountTogether(value: string): string {
@@ -58,6 +81,7 @@ function send(): void {
     if (text.value.trim() && !props.asking) {
         emit('send', text.value);
         text.value = '';
+        page.value = 0;
     }
 }
 
@@ -65,8 +89,12 @@ function scrollToLast(): void {
     nextTick(() => {
         const list = messageList.value;
 
-        if (list) {
-            list.scrollTop = list.scrollHeight;
+        // A long answer is read from its beginning, so the last question stays visible
+        const questions = list?.querySelectorAll('.from-user');
+        const lastQuestion = questions?.[questions.length - 1];
+
+        if (list && lastQuestion) {
+            list.scrollTop += lastQuestion.getBoundingClientRect().top - list.getBoundingClientRect().top;
         }
     });
 }
@@ -182,15 +210,37 @@ onMounted(scrollToLast);
     cursor: pointer;
 }
 
+.ask-chat .ask-chat-examples-title {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--sp-muted);
+    font-size: 13px;
+}
+
+.ask-chat .ask-chat-examples-title > button {
+    width: auto;
+    padding: 4px 0 4px 16px;
+    border: 0;
+    background: none;
+    color: var(--sp-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 .ask-chat .ask-chat-examples {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     gap: 8px;
 }
 
-.ask-chat .ask-chat-examples > button {
+.ask-chat .ask-chat-example {
+    width: auto;
     padding: 8px 13px;
-    border: 0;
+    border: 1px solid transparent;
     border-radius: 999px;
     background: var(--sp-raised);
     color: var(--sp-text);
@@ -198,6 +248,10 @@ onMounted(scrollToLast);
     font-size: 14px;
     text-align: start;
     cursor: pointer;
+}
+
+.ask-chat .ask-chat-example.chosen {
+    border-color: var(--sp-accent);
 }
 
 .ask-chat .ask-chat-form {

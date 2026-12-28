@@ -4,6 +4,8 @@ import { defineStore } from 'pinia';
 export interface AskAnswer {
     readonly title: string;
     readonly value: string;
+    // How the value is written within a sentence, when that is different
+    readonly sentenceValue?: string;
     readonly tone?: 'good' | 'bad';
     readonly details: { readonly name: string, readonly value: string }[];
     readonly link?: string;
