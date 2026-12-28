@@ -615,9 +615,6 @@
                                                 :text="allTransactionTags[tagId]?.name"
                                                 :key="tagId"
                                                 v-for="tagId in transaction.tagIds"/>
-                                        <v-chip class="transaction-tag" size="small"
-                                                :text="tt('None')"
-                                                v-if="!transaction.tagIds || !transaction.tagIds.length"/>
                                     </td>
                                     <td class="transaction-table-column-description text-truncate">
                                         <v-icon class="transaction-picture-indicator" size="18" :icon="mdiImageOutline"

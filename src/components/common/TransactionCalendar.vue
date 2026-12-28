@@ -40,7 +40,7 @@ import type { TransactionTotalAmount } from '@/stores/transaction.ts';
 
 import type { BigDecimal } from '@/core/numeral.ts';
 import type { CalendarAlternateDate, TextualYearMonthDay, WeekDayValue } from '@/core/datetime.ts';
-import { INCOMPLETE_AMOUNT_SUFFIX } from '@/consts/numeral.ts';
+import { AMOUNT_FACTOR, INCOMPLETE_AMOUNT_SUFFIX } from '@/consts/numeral.ts';
 
 import { isNumber, arrangeArrayWithNewStartIndex } from '@/lib/common.ts';
 import { getYearMonthDayDateTime } from '@/lib/datetime.ts';
@@ -54,6 +54,7 @@ const props = defineProps<{
     weekDayNameType?: 'long' | 'short';
     dailyTotalAmounts?: Record<string, TransactionTotalAmount>;
     showAmount?: boolean;
+    compactAmount?: boolean;
     showIncomeAmount?: boolean;
     showExpenseAmount?: boolean;
     showAlternateDate?: boolean;
@@ -72,8 +73,11 @@ const {
     getAllShortWeekdayNames,
     getCalendarDisplayDayOfMonthFromDateTime,
     getCalendarAlternateDates,
+    getCurrentLanguageTag,
     formatAmountToLocalizedNumeralsWithCurrency
 } = useI18n();
+
+const compactFormat = new Intl.NumberFormat(getCurrentLanguageTag(), { notation: 'compact', maximumSignificantDigits: 3 });
 
 const userStore = useUserStore();
 
@@ -131,7 +135,8 @@ function hasVisibleAmount(day: number): boolean {
 }
 
 function getDisplayMonthTotalAmount(amount: BigDecimal, currency: string | false, symbol: string, incomplete: boolean): string {
-    const displayAmount = formatAmountToLocalizedNumeralsWithCurrency(amount, currency);
+    // A cell of a calendar is narrow, a cut off amount would be misleading
+    const displayAmount = props.compactAmount ? compactFormat.format(amount.toDoubleNumber() / AMOUNT_FACTOR) : formatAmountToLocalizedNumeralsWithCurrency(amount, currency);
     return symbol + displayAmount + (incomplete ? INCOMPLETE_AMOUNT_SUFFIX : '');
 }
 

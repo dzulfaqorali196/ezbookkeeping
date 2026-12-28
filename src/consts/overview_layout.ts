@@ -239,6 +239,66 @@ export const DESKTOP_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTy
             OverviewWidgetDataRequirement.SafeToSpendStatistics
         ]
     },
+    [OverviewWidgetType.SpendingChart]: {
+        type: OverviewWidgetType.SpendingChart,
+        name: 'Spending Chart',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING,
+            {
+                settingType: 'customSelect',
+                settingName: 'chart',
+                displayName: 'Chart Type',
+                selectValues: [
+                    {
+                        name: 'Budget of This Period',
+                        value: 'period'
+                    },
+                    {
+                        name: 'Spending of the Last 7 Days',
+                        value: 'days'
+                    },
+                    {
+                        name: 'Spending by Category',
+                        value: 'categories'
+                    }
+                ]
+            },
+            {
+                settingType: 'itemCountSelect',
+                settingName: 'startDay',
+                displayName: 'Period Start Day',
+                itemCountValues: SAFE_TO_SPEND_WIDGET_START_DAYS
+            }
+        ],
+        defaultSettings: {
+            chart: 'period',
+            startDay: SAFE_TO_SPEND_WIDGET_DEFAULT_START_DAY
+        },
+        defaultWidth: 4,
+        defaultHeight: 4,
+        minWidth: 3,
+        minHeight: 4,
+        dataRequirements: [
+            OverviewWidgetDataRequirement.TransactionOverview,
+            OverviewWidgetDataRequirement.DailyTransactionAmounts,
+            OverviewWidgetDataRequirement.SafeToSpendStatistics
+        ]
+    },
+    [OverviewWidgetType.Reminders]: {
+        type: OverviewWidgetType.Reminders,
+        name: 'Upcoming Bills',
+        supportsSettings: [
+            WIDGET_TITLE_SETTING
+        ],
+        defaultSettings: {},
+        defaultWidth: 4,
+        defaultHeight: 4,
+        minWidth: 3,
+        minHeight: 3,
+        dataRequirements: [
+            OverviewWidgetDataRequirement.Accounts
+        ]
+    },
     [OverviewWidgetType.PeriodIncomeExpense]: {
         type: OverviewWidgetType.PeriodIncomeExpense,
         name: 'Period Income and Expense',

@@ -347,7 +347,7 @@ const chartOptions = computed<object>(() => {
                 },
                 splitLine: {
                     lineStyle: {
-                        color: isDarkMode.value ? '#4f4f4f' : '#e1e6f2',
+                        color: isDarkMode.value ? '#2b383c' : '#e1e6f2',
                     }
                 }
             }

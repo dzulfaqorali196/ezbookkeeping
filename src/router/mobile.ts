@@ -94,10 +94,14 @@ function checkLogin({ router, resolve, reject }: { router: Router.Router, resolv
 function checkDebtsVisible({ router, resolve, reject }: { router: Router.Router, resolve: () => void, reject: () => void }): void {
     if (isDebtsHidden()) {
         reject();
-        router.navigate('/', {
-            clearPreviousHistory: true,
-            browserHistory: false
-        });
+
+        if (router.currentRoute?.path !== '/') {
+            router.navigate('/', {
+                clearPreviousHistory: true,
+                browserHistory: false
+            });
+        }
+
         return;
     }
 

@@ -1,0 +1,300 @@
+/** The pages which use these charts define the colours: --sp-accent, --sp-text, --sp-muted, --sp-track, --sp-surface and --sp-over **/
+.spending-chart {
+    --sp-plot-height: 116px;
+    color: var(--sp-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.spending-chart small {
+    color: var(--sp-muted);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.spending-chart .spending-figures {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.spending-chart .spending-figures > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.spending-chart .spending-figures b {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+}
+
+.spending-chart .spending-figures .spending-figure-end {
+    align-items: flex-end;
+    text-align: end;
+}
+
+.spending-chart .spending-figures .spending-figure-end b {
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+.spending-chart .spending-days-plot {
+    position: relative;
+    display: flex;
+    gap: 2px;
+    height: var(--sp-plot-height);
+    margin-top: 14px;
+    border-bottom: 1px solid var(--sp-track);
+}
+
+.spending-chart .spending-day {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-end;
+    justify-content: center;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.spending-chart .spending-day-bar {
+    width: 62%;
+    max-width: 34px;
+    border-radius: 6px 6px 0 0;
+    background: var(--sp-accent);
+    transition: height 350ms ease-out, opacity 150ms ease;
+}
+
+.spending-chart .spending-day.over .spending-day-bar {
+    background: var(--sp-over);
+}
+
+.spending-chart .spending-day.dimmed .spending-day-bar {
+    opacity: 0.35;
+}
+
+.spending-chart .spending-allowance-line {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    border-top: 1.5px dashed var(--sp-muted);
+    pointer-events: none;
+}
+
+.spending-chart .spending-days-labels {
+    display: flex;
+    gap: 2px;
+    margin-top: 6px;
+    color: var(--sp-muted);
+    font-size: 12px;
+}
+
+.spending-chart .spending-days-labels > span {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+}
+
+.spending-chart .spending-days-labels > .today {
+    color: var(--sp-text);
+    font-weight: 700;
+}
+
+.spending-chart .spending-notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 12px;
+    color: var(--sp-muted);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.spending-chart .spending-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.spending-chart .spending-key-line {
+    width: 16px;
+    border-top: 1.5px dashed var(--sp-muted);
+}
+
+.spending-chart .spending-good {
+    color: var(--sp-accent);
+}
+
+.spending-chart .spending-bad {
+    color: var(--sp-over);
+}
+
+.spending-chart .spending-period-plot {
+    position: relative;
+    height: var(--sp-plot-height);
+    margin-top: 14px;
+    border-bottom: 1px solid var(--sp-track);
+    touch-action: pan-y;
+}
+
+.spending-chart .spending-period-plot > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.spending-chart .spending-pace,
+.spending-chart .spending-projection {
+    fill: none;
+    stroke: var(--sp-muted);
+    stroke-dasharray: 5 4;
+    stroke-width: 1.5;
+}
+
+.spending-chart .spending-projection {
+    stroke: var(--sp-accent);
+    stroke-dasharray: 2 4;
+    stroke-linecap: round;
+}
+
+.spending-chart .spending-area {
+    fill: var(--sp-accent);
+    opacity: 0.16;
+}
+
+.spending-chart .spending-line {
+    fill: none;
+    stroke: var(--sp-accent);
+    stroke-linejoin: round;
+    stroke-width: 2.5;
+}
+
+.spending-chart .over .spending-area {
+    fill: var(--sp-over);
+}
+
+.spending-chart .over .spending-line,
+.spending-chart .over .spending-projection {
+    stroke: var(--sp-over);
+}
+
+.spending-chart .spending-marker {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--sp-surface);
+    border-radius: 50%;
+    background: var(--sp-accent);
+    transform: translate(-50%, 50%);
+    pointer-events: none;
+}
+
+.spending-chart .over .spending-marker {
+    background: var(--sp-over);
+}
+
+.spending-chart .spending-period-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    color: var(--sp-muted);
+    font-size: 12px;
+}
+
+.spending-chart.spending-categories {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 22px;
+}
+
+.spending-chart .spending-ring {
+    position: relative;
+    flex: 0 0 auto;
+    width: 164px;
+    height: 164px;
+    margin-inline: auto;
+}
+
+.spending-chart .spending-ring circle {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 11;
+    transform: rotate(-90deg);
+    transform-origin: 60px 60px;
+}
+
+.spending-chart .spending-ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.spending-chart .spending-ring-center b {
+    font-size: 15px;
+    letter-spacing: -0.03em;
+}
+
+.spending-chart .spending-legend {
+    flex: 1 1 210px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.spending-chart .spending-legend > li {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    gap: 9px;
+    padding: 5px 0;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.spending-chart .spending-legend i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: currentColor;
+}
+
+.spending-chart .spending-legend b {
+    font-weight: 600;
+}
+
+.spending-chart .spending-legend-name {
+    overflow-wrap: anywhere;
+}
+
+.spending-chart .spending-shade-0 { color: var(--sp-accent); }
+.spending-chart .spending-shade-1 { color: color-mix(in srgb, var(--sp-accent) 76%, var(--sp-surface)); }
+.spending-chart .spending-shade-2 { color: color-mix(in srgb, var(--sp-accent) 58%, var(--sp-surface)); }
+.spending-chart .spending-shade-3 { color: color-mix(in srgb, var(--sp-accent) 44%, var(--sp-surface)); }
+.spending-chart .spending-shade-4 { color: color-mix(in srgb, var(--sp-accent) 33%, var(--sp-surface)); }
+.spending-chart .spending-shade-others { color: color-mix(in srgb, var(--sp-muted) 45%, var(--sp-surface)); }
+
+.spending-chart .spending-empty {
+    width: 100%;
+    padding: 28px 8px;
+    color: var(--sp-muted);
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spending-chart .spending-day-bar {
+        transition: none;
+    }
+}

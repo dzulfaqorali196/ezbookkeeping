@@ -29,6 +29,14 @@
                           :first-balance-date="widget.settings['firstBalanceDate'] as string"
                           v-else-if="widget.type === OverviewWidgetType.SafeToSpend" />
 
+    <spending-chart-widget :loading="loading" :title="widgetTitle"
+                           :chart="widget.settings['chart'] as string"
+                           :start-day="widget.settings['startDay'] as number"
+                           v-else-if="widget.type === OverviewWidgetType.SpendingChart" />
+
+    <reminders-widget :loading="loading" :title="widgetTitle"
+                      v-else-if="widget.type === OverviewWidgetType.Reminders" />
+
     <period-income-expense-widget :loading="loading" :editing="editing" :title="widgetTitle"
                                   :date-type="widget.settings['dateRange'] as number"
                                   v-else-if="widget.type === OverviewWidgetType.PeriodIncomeExpense" />
@@ -90,6 +98,8 @@ import { computed } from 'vue';
 import MonthlyExpenseOverviewWidget from './widgets/MonthlyExpenseOverviewWidget.vue';
 import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget.vue';
 import SafeToSpendWidget from './widgets/SafeToSpendWidget.vue';
+import SpendingChartWidget from './widgets/SpendingChartWidget.vue';
+import RemindersWidget from './widgets/RemindersWidget.vue';
 import AssetSummaryWidget from './widgets/AssetSummaryWidget.vue';
 import PeriodIncomeExpenseWidget from './widgets/PeriodIncomeExpenseWidget.vue';
 import PeriodNetIncomeAndSavingsRateWidget from './widgets/PeriodNetIncomeAndSavingsRateWidget.vue';

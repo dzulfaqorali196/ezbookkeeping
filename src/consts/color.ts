@@ -33,14 +33,15 @@ export const DEFAULT_MOBILE_OVERVIEW_WIDGET_DARK_BACKGROUND_COLOR: ColorValue = 
 export const DEFAULT_MOBILE_ADD_TRANSACTION_BUTTON_BACKGROUND_COLOR: ColorValue = 'a3c9c9';
 
 export const DEFAULT_CHART_COLORS: ColorValue[] = [
-    'cc4a66',
-    'e3564a',
-    'fc892c',
-    'ffc349',
-    '4dd291',
-    '24ceb3',
-    '2ab4d0',
-    '065786',
-    '713670',
-    '8e1d51'
+    // Neighbours stay different for people who are colour-blind, on a light and on a dark page
+    '0f97a6',
+    'd08a1f',
+    '7a6ee0',
+    '3f9c4e',
+    'd0559a',
+    '3b7fd9',
+    'd3603f',
+    '8c9a3a',
+    '8a5fb0',
+    '6f8488'
 ];

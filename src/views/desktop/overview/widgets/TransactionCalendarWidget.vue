@@ -12,7 +12,7 @@
                                   :default-currency="defaultCurrency"
                                   :min-date="transactionCalendarMinDate" :max-date="transactionCalendarMaxDate"
                                   :daily-total-amounts="dailyTotalAmounts"
-                                  :show-amount="showAmountInCalendar"
+                                  :show-amount="showAmountInCalendar" compact-amount
                                   :show-income-amount="showIncome"
                                   :show-expense-amount="showExpense"
                                   :show-alternate-date="showAlternateDate"
