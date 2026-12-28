@@ -29,6 +29,7 @@ import surat
 WIB = timezone(timedelta(hours=7))
 FOLDER = os.path.dirname(os.path.abspath(__file__))
 SENDER = 'noreply@jago.com'
+PAYMENT_DAYS = 20  # pembayaran yang jauh sebelum jatuh tempo bukan untuk tagihan itu
 TAG_AUTO = 'Otomatis'
 TAG_CHECK = 'Perlu dicek'
 INCOME, EXPENSE, TRANSFER = 2, 3, 4
@@ -166,6 +167,13 @@ class Difi:
                         self.categories[sub['type'], sub['name']] = sub['id']
         self.tags = {tag['name']: tag['id'] for tag in self.call('transaction/tags/list.json')}
 
+    def templates(self):
+        return self.call('transaction/templates/list.json?template_type=1') or []
+
+    def set_bill_paid(self, template):
+        keys = ('id', 'name', 'type', 'categoryId', 'sourceAccountId', 'destinationAccountId', 'sourceAmount', 'destinationAmount', 'hideAmount', 'tagIds')
+        self.call('transaction/templates/modify.json', {**{key: template[key] for key in keys if key in template}, 'comment': next_bill(template['comment'])})
+
     def tag_ids(self, check):
         names = [TAG_AUTO] + ([TAG_CHECK] if check else [])
         for name in names:
@@ -271,6 +279,9 @@ def process(item, difi, state, config, dry):
             comment = {'card': 'Kartu debit Jago', 'fee': f"Biaya saldo kurang, {item.get('merchant')}"}.get(kind) or item['merchant']
             category = None
 
+    # Yang dibayar bulan ini tidak perlu diingatkan lagi, juga kalau transaksinya sudah dicatat sendiri
+    bill = find_bill(difi.templates(), comment, amount, when.date()) if kind == 'payment' else None
+
     # Sudah dicatat sendiri oleh pengguna, atau sudah dicatat dari email yang sama tetapi berkas catatan hilang
     claimed = {record['id'] for record in state['records']} | set(state['claimed'])
     auto_tag = difi.tags.get(TAG_AUTO)
@@ -288,6 +299,8 @@ def process(item, difi, state, config, dry):
             continue
         if not dry:
             state['claimed'].append(other['id'])
+            if bill:
+                difi.set_bill_paid(bill)
         return f'{label} {comment} dilewati, sudah ada di DIFI'
 
     if type_ == EXPENSE:
@@ -295,10 +308,12 @@ def process(item, difi, state, config, dry):
             category = difi.categories.get((2, 'Lain-lain'))
         elif kind == 'fee':
             category = difi.categories.get((2, 'Lain-lain'))
+        elif bill:
+            category, comment = bill['categoryId'], bill['name']
         else:
             category, unsure = difi.expense_category(item['merchant'], amount)
             check = check or unsure
-    category_name = next(name for (_, name), id in difi.categories.items() if id == category)
+    category_name = next((name for (_, name), id in difi.categories.items() if id == category), '?')
 
     if not dry:
         created = difi.call('transactions/add.json', {
@@ -308,6 +323,8 @@ def process(item, difi, state, config, dry):
             'hideAmount': False, 'tagIds': difi.tag_ids(check), 'pictureIds': [], 'comment': comment[:255]})
         for key, field in learn.items():
             state['learned'][key] = {'id': created['id'], 'time': int(when.timestamp()), 'field': field, 'account': account if field == 'sourceAccountId' else destination}
+        if bill:
+            difi.set_bill_paid(bill)
         state['records'].append({'id': created['id'], 'kind': kind, 'amount': amount, 'time': int(when.timestamp())})
     target = next((name for name, id in difi.accounts.items() if id == destination), None)
     return f"{label} {comment} -> {target or category_name}{' (perlu dicek)' if check else ''}"
@@ -338,7 +355,43 @@ def fetch(config, state):
             pass
 
 
-# ---------------------------------------------------------------- pengingat cicilan
+# ---------------------------------------------------------------- tagihan rutin
+
+def parse_bill(comment):
+    """Sama dengan src/lib/bill.ts: jatuh tempo, tanggal aslinya, dan nama penerimanya. None kalau bukan tagihan."""
+    due = payee = None
+    for text in re.split(r'[;\r\n]+', comment or ''):
+        m = re.fullmatch(r'jatuh-tempo\s*=\s*(\d{4})-(\d\d)-(\d\d)(?:\s+tgl\s+(\d{1,2}))?', text.strip(), re.I)
+        try:
+            if m and not due:
+                due = date(int(m[1]), int(m[2]), int(m[3])), max(int(m[3]), min(31, int(m[4] or 0)))
+        except ValueError:
+            continue
+        m = re.fullmatch(r'penerima\s*=\s*(.+)', text.strip(), re.I)
+        payee = payee or (m and m[1].strip())
+    return (*due, payee) if due else None
+
+
+def next_bill(comment):
+    due, day, _ = parse_bill(comment)
+    year, month = divmod(due.year * 12 + due.month, 12)
+    last = min(day, calendar.monthrange(year, month + 1)[1])
+    mark = f'jatuh-tempo={year:04}-{month + 1:02}-{last:02}' + (f' tgl {day}' if last < day else '')
+    return '; '.join(mark if text.lower().startswith('jatuh-tempo') else text for text in (item.strip() for item in re.split(r'[;\r\n]+', comment)) if text)
+
+
+def find_bill(templates, merchant, amount, day):
+    """Tagihan yang dibayar ke penerima ini. Kode unik QRIS membuat jumlahnya sedikit berbeda."""
+    for template in templates:
+        bill = parse_bill(template.get('comment'))
+        price = template.get('sourceAmount', 0) // 100
+        if bill and bill[2] and bill[2].lower() in merchant.lower() and template['type'] == EXPENSE and price <= amount <= price + 1000 and (bill[0] - day).days <= PAYMENT_DAYS:
+            return template
+    return None
+
+
+# ---------------------------------------------------------------- pengingat
+
 
 def unpaid_installments(comment, owed):
     """Sama dengan src/lib/installment.ts: yang sudah dibayar terlihat dari sisa hutangnya, mulai dari cicilan paling awal."""
@@ -364,8 +417,8 @@ def unpaid_installments(comment, owed):
     return unpaid
 
 
-def reminders(accounts, today):
-    """Cicilan yang perlu diingatkan hari ini (3 hari sebelumnya, besok, hari ini, tiap 3 hari setelah lewat), dan dua yang berikutnya."""
+def reminders(accounts, today, templates=()):
+    """Cicilan dan tagihan yang perlu diingatkan hari ini (3 hari sebelumnya, besok, hari ini, tiap 3 hari setelah lewat), dan dua yang berikutnya."""
     items = []
     for group in accounts:
         for account in group.get('subAccounts') or [group]:
@@ -373,6 +426,10 @@ def reminders(accounts, today):
                 continue
             for day, amount in unpaid_installments(account.get('comment', ''), -int(account['balance']) // 100):
                 items.append(((day - today).days, account['name'], amount, day))
+    for template in templates:
+        bill = None if template.get('hidden') else parse_bill(template.get('comment'))
+        if bill:
+            items.append(((bill[0] - today).days, template['name'], template.get('sourceAmount', 0) // 100, bill[0]))
     items.sort()
     due = [item for item in items if item[0] in (3, 1, 0) or item[0] < 0 and item[0] % 3 == 0]
     return due, [item for item in items if item[0] > 0 and item not in due][:2]
@@ -383,13 +440,13 @@ def remind(config, state, difi, now, send):
     today = now.date().isoformat()
     if not config.get('remind_to') or now.hour < 7 or state.get('reminded') == today:
         return None
-    due, upcoming = reminders(difi.call('accounts/list.json'), now.date())
+    due, upcoming = reminders(difi.call('accounts/list.json'), now.date(), difi.templates())
     if due:
         url = config.get('app_url') or ''
-        url = f"{url.rstrip('/')}/mobile#!/debt" if url.startswith('https://') else ''
+        url = f"{url.rstrip('/')}/mobile" if url.startswith('https://') else ''
         send(config, surat.subject(due), surat.plain(due, upcoming, url), surat.html(due, upcoming, url))
     state['reminded'] = today
-    return f'Pengingat cicilan dikirim: {len(due)}' if due else None
+    return f'Pengingat dikirim: {len(due)}' if due else None
 
 
 def send_mail(config, subject, text, html):

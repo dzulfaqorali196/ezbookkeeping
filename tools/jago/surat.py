@@ -1,4 +1,4 @@
-"""Isi email pengingat cicilan. Semua gaya ditulis langsung di elemennya, karena aplikasi email sering membuang <style>."""
+"""Isi email pengingat cicilan dan tagihan. Semua gaya ditulis langsung di elemennya, karena aplikasi email sering membuang <style>."""
 from html import escape
 
 MONTHS = 'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split()
@@ -23,13 +23,13 @@ def subject(due):
         left, name, amount, _ = due[0]
         return f'{name} {rupiah(amount)} ' + (f'sudah {when(left)}' if left < 0 else f'jatuh tempo {when(left)}')
     late = sum(left < 0 for left, *_ in due)
-    return f'{len(due)} cicilan perlu dibayar, total {rupiah(sum(item[2] for item in due))}' + (f' ({late} sudah telat)' if late else '')
+    return f'{len(due)} tagihan perlu dibayar, total {rupiah(sum(item[2] for item in due))}' + (f' ({late} sudah telat)' if late else '')
 
 
 def plain(due, upcoming, url):
     rows = lambda items: '\n'.join(f'- {name} {rupiah(amount)}, {when(left)} ({long_date(day)})' for left, name, amount, day in items)
-    return ('Cicilan yang perlu dibayar:\n\n' + rows(due) + ('\n\nBerikutnya:\n' + rows(upcoming) if upcoming else '')
-            + '\n\nSetelah membayar, catat di DIFI lewat Hutang > Bayar supaya pengingatnya berhenti.\n' + (f'\nBuka DIFI: {url}\n' if url else ''))
+    return ('Yang perlu dibayar:\n\n' + rows(due) + ('\n\nBerikutnya:\n' + rows(upcoming) if upcoming else '')
+            + '\n\nSetelah membayar, catat di DIFI supaya pengingatnya berhenti.\n' + (f'\nBuka DIFI: {url}\n' if url else ''))
 
 
 def _due_row(item, first):
@@ -68,8 +68,8 @@ def html(due, upcoming, url):
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 {''.join(_due_row(item, not index) for index, item in enumerate(due))}
 {total_row}{button}
-<tr><td style="padding:8px 24px 18px;{FONT};font-size:13px;line-height:1.5;color:{MUTED}">Sudah bayar? Catat di <b>Hutang &rsaquo; Bayar</b> supaya pengingatnya berhenti.{' Nyalakan Tailscale dulu sebelum membuka DIFI.' if url else ''}</td></tr>
+<tr><td style="padding:8px 24px 18px;{FONT};font-size:13px;line-height:1.5;color:{MUTED}">Sudah bayar? Catat di DIFI supaya pengingatnya berhenti.{' Nyalakan Tailscale dulu sebelum membuka DIFI.' if url else ''}</td></tr>
 {upcoming_rows}
 </table></td></tr>
-<tr><td style="padding:14px 12px;{FONT};font-size:12px;line-height:1.5;color:{MUTED};text-align:center">Dikirim otomatis dari laptopmu.</td></tr>
+<tr><td style="padding:14px 12px;{FONT};font-size:12px;line-height:1.5;color:{MUTED};text-align:center">Dikirim otomatis oleh DIFI.</td></tr>
 </table></td></tr></table></body></html>'''

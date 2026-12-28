@@ -40,7 +40,7 @@
         </div>
 
         <div class="debt-card" v-if="!loading && nextInstallments.length">
-            <due-installment-item :item="item" :pay-url="getPayUrl(item)" :key="item.key" v-for="item in nextInstallments"></due-installment-item>
+            <due-installment-item :item="item" :name="item.account.name" :display-amount="item.displayAmount" :detail-url="`/debt/schedule?accountId=${item.account.id}`" :pay-url="getPayUrl(item)" :key="item.key" v-for="item in nextInstallments"></due-installment-item>
         </div>
 
         <div class="debt-card" v-if="!loading && progress && openDebts.length">

@@ -1,11 +1,11 @@
 <template>
     <div class="due-installment">
         <span class="due-installment-date" role="img" :aria-label="item.displayDate"><small>{{ item.displayShortMonth }}</small><b>{{ item.displayDay }}</b></span>
-        <f7-link class="due-installment-text" :href="`/debt/schedule?accountId=${item.account.id}`">
-            <b>{{ item.account.name }}</b>
-            <small :class="item.daysLeft < 0 ? 'text-color-red' : (item.daysLeft <= 3 ? 'text-color-orange' : 'due-installment-hint')">{{ displayAmount ?? item.displayAmount }}, {{ item.displayDaysLeft.toLowerCase() }}</small>
+        <f7-link class="due-installment-text" :href="detailUrl" @click="emit('open')">
+            <b>{{ name }}</b>
+            <small :class="item.daysLeft < 0 ? 'text-color-red' : (item.daysLeft <= 3 ? 'text-color-orange' : 'due-installment-hint')">{{ displayAmount }}, {{ item.displayDaysLeft.toLowerCase() }}</small>
         </f7-link>
-        <f7-button small round :fill="item.daysLeft <= 3" :tonal="item.daysLeft > 3" :text="tt('Pay')" :href="payUrl"></f7-button>
+        <f7-button small round :fill="item.daysLeft <= 3" :tonal="item.daysLeft > 3" :text="tt('Pay')" :href="payUrl" @click="emit('pay')"></f7-button>
     </div>
 </template>
 
@@ -13,10 +13,19 @@
 import { useI18n } from '@/locales/helpers.ts';
 import type { DueInstallment } from '@/views/base/debts/InstallmentBase.ts';
 
+// An address is not needed when the click is handled by the page
+
 defineProps<{
-    item: DueInstallment;
-    payUrl: string;
-    displayAmount?: string;
+    item: Pick<DueInstallment, 'daysLeft' | 'displayDate' | 'displayDay' | 'displayShortMonth' | 'displayDaysLeft'>;
+    name: string;
+    displayAmount: string;
+    detailUrl?: string;
+    payUrl?: string;
+}>();
+
+const emit = defineEmits<{
+    (e: 'open'): void;
+    (e: 'pay'): void;
 }>();
 
 const { tt } = useI18n();

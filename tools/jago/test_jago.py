@@ -36,7 +36,7 @@ class FakeDifi(jago.Difi):
         self.debts = {'d1'}
         self.pocket_guess = 'a2'
         self.categories = {(2, 'Makan'): 'c1', (2, 'Lain-lain'): 'c2', (3, 'Pindah antar rekening'): 'c3', (1, 'Refund dan lainnya'): 'c4'}
-        self.tags, self.items, self.ai, self.next = {}, [], 'c1', 0
+        self.tags, self.items, self.ai, self.next, self.bills = {}, [], 'c1', 0, []
 
     def call(self, path, body=None, timeout=60):
         if path == 'transactions/add.json':
@@ -46,6 +46,11 @@ class FakeDifi(jago.Difi):
         if path == 'transactions/delete.json':
             self.items = [item for item in self.items if item['id'] != body['id']]
             return True
+        if path.startswith('transaction/templates/list.json'):
+            return self.bills
+        if path == 'transaction/templates/modify.json':
+            self.bills = [{**item, **body} if item['id'] == body['id'] else item for item in self.bills]
+            return body
         if path == 'transaction/tags/add.json':
             return {'id': 'tag-' + body['name']}
         if path.startswith('transactions/list.json'):
@@ -239,6 +244,44 @@ class ProcessTest(unittest.TestCase):
         self.assertEqual((self.difi.items, self.state['records'], self.state['claimed']), ([], [], []))
 
 
+class BillTest(unittest.TestCase):
+    def setUp(self):
+        self.difi, self.state = FakeDifi(), {'done': [], 'claimed': [], 'records': []}
+        self.difi.bills = [{'id': 'b', 'name': 'Server', 'type': 3, 'categoryId': 'c2', 'sourceAccountId': 'a1', 'sourceAmount': 2000000, 'comment': 'jatuh-tempo=2027-01-10; penerima=toko contoh; tautan=https://contoh.id'}]
+
+    def pay(self, **mail):
+        return jago.process(jago.parse(payment(**mail)), self.difi, self.state, CONFIG, False)
+
+    def test_payment_of_a_bill_is_named_and_moves_the_due_date(self):
+        self.assertIn('Server -> Lain-lain', self.pay(amount='20.179'))
+        self.assertEqual((self.difi.items[0]['categoryId'], self.difi.items[0]['comment']), ('c2', 'Server'))
+        self.assertEqual(self.difi.bills[0]['comment'], 'jatuh-tempo=2027-02-10; penerima=toko contoh; tautan=https://contoh.id')
+        self.pay(amount='20.555', at='26 December 2026, 18:42')
+        self.assertIn('2027-02-10', self.difi.bills[0]['comment'])
+        self.assertEqual(self.difi.items[1]['comment'], 'TOKO CONTOH JAKARTA')
+
+    def test_other_payments_are_not_bills(self):
+        for mail in ({'amount': '19.000'}, {'amount': '21.500'}, {'amount': '20.100', 'merchant': 'WARUNG LAIN'}):
+            self.pay(**mail)
+        self.assertIn('2027-01-10', self.difi.bills[0]['comment'])
+
+    def test_bill_which_was_recorded_by_the_user(self):
+        self.difi.items.append({'id': 'x', 'type': 3, 'sourceAmount': 2017900, 'time': int(datetime(2026, 12, 26, 16, 40, tzinfo=jago.WIB).timestamp()), 'comment': 'server'})
+        self.assertIn('dilewati', self.pay(amount='20.179'))
+        self.assertIn('2027-02-10', self.difi.bills[0]['comment'])
+
+    def test_day_is_kept_after_a_shorter_month(self):
+        february = jago.next_bill('a; jatuh-tempo=2027-01-31')
+        self.assertEqual((february, jago.next_bill(february)), ('a; jatuh-tempo=2027-02-28 tgl 31', 'a; jatuh-tempo=2027-03-31'))
+        self.assertEqual(jago.next_bill('jatuh-tempo=2027-12-05'), 'jatuh-tempo=2028-01-05')
+        self.assertEqual((jago.parse_bill('jatuh-tempo=2027-02-30'), jago.parse_bill(''), jago.parse_bill(None)), (None, None, None))
+
+    def test_reminder(self):
+        due, _ = jago.reminders([], date(2027, 1, 7), self.difi.bills)
+        self.assertEqual(due, [(3, 'Server', 20000, date(2027, 1, 10))])
+        self.assertEqual(jago.reminders([], date(2027, 1, 7), [{**self.difi.bills[0], 'hidden': True}]), ([], []))
+
+
 class ReminderTest(unittest.TestCase):
     PLAN = 'catatan; cicilan=1.000 x3 mulai 2027-01-31; cicilan=5000 x1 mulai 2027-02-01'
 
@@ -265,7 +308,7 @@ class ReminderTest(unittest.TestCase):
         due, later = [(-6, '<b>Budi</b> & co', 1250000, date(2027, 1, 9))], [(18, 'Lain', 5000, date(2027, 2, 2))]
         self.assertEqual(surat.subject(due), '<b>Budi</b> & co Rp1.250.000 sudah telat 6 hari')
         self.assertEqual(surat.subject([(1, 'A', 1000, date(2027, 1, 9))]), 'A Rp1.000 jatuh tempo besok')
-        self.assertEqual(surat.subject(due + later), '2 cicilan perlu dibayar, total Rp1.255.000 (1 sudah telat)')
+        self.assertEqual(surat.subject(due + later), '2 tagihan perlu dibayar, total Rp1.255.000 (1 sudah telat)')
         page = surat.html(due, later, 'https://contoh.id/mobile#!/debt')
         for text in ('&lt;b&gt;Budi&lt;/b&gt; &amp; co', 'Rp1.250.000', 'Telat 6 hari', '9 Januari 2027', '2 Februari 2027', 'href="https://contoh.id/mobile#!/debt"'):
             self.assertIn(text, page)
@@ -277,7 +320,7 @@ class ReminderTest(unittest.TestCase):
 
     def test_one_email_each_day_and_again_after_a_failure(self):
         difi, sent, state = FakeDifi(), [], {}
-        difi.call = lambda path, body=None: self.accounts()
+        difi.call = lambda path, body=None: [] if 'templates' in path else self.accounts()
         run = lambda hour, send, **config: jago.remind({'remind_to': 'a@contoh.id', **config}, state, difi, datetime(2027, 1, 31, hour, tzinfo=jago.WIB), send)
         self.assertIsNone(run(6, None))
         self.assertIsNone(run(9, None, remind_to=''))
@@ -287,9 +330,9 @@ class ReminderTest(unittest.TestCase):
         self.assertRaises(OSError, run, 8, broken)
         self.assertIn('2', run(8, lambda config, *content: sent.append(content), app_url='https://contoh.id/'))
         self.assertIsNone(run(9, None))
-        self.assertEqual(sent[0][0], '2 cicilan perlu dibayar, total Rp6.000')
+        self.assertEqual(sent[0][0], '2 tagihan perlu dibayar, total Rp6.000')
         self.assertIn('- Aplikasi Rp5.000, besok', sent[0][1])
-        self.assertIn('https://contoh.id/mobile#!/debt', sent[0][2])
+        self.assertIn('https://contoh.id/mobile', sent[0][2])
 
 
 if __name__ == '__main__':

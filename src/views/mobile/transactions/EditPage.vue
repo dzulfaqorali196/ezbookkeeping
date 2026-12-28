@@ -550,6 +550,7 @@ import QuickEntry from './QuickEntry.vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS, showLoading, hideLoading, closeAllDialog } from '@/lib/ui/mobile.ts';
+import { useBillBase } from '@/views/base/BillBase.ts';
 import { useInstallmentBase } from '@/views/base/debts/InstallmentBase.ts';
 import {
     TransactionEditPageMode,
@@ -595,6 +596,7 @@ import {
 import { generateRandomUUID } from '@/lib/misc.ts';
 import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName, transactionTypeToCategoryType } from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
+import { getCommentWithoutBill, isPaymentOfBill, parseBill } from '@/lib/bill.ts';
 import { getDebtPageParams, isDebtAccount } from '@/lib/debt.ts';
 import { isDebtsHidden } from '@/lib/debt_privacy.ts';
 import { saveCategoryUsage } from '@/lib/quick_entry.ts';
@@ -687,7 +689,9 @@ const {
     getTransactionPictureUrl
 } = useTransactionEditPageBase(pageTypeAndMode?.type || TransactionEditPageType.Transaction, pageTypeAndMode?.mode, query['type'] ? parseInt(query['type']) : undefined);
 
-const { saveWithInstallments } = useInstallmentBase();
+const installmentBase = useInstallmentBase();
+const { today, saveWithInstallments } = installmentBase;
+const { setBillPaid } = useBillBase(installmentBase);
 
 const isSupportClipboard = !!navigator.clipboard;
 
@@ -703,6 +707,7 @@ const pictureBrowser = useTemplateRef<PhotoBrowser.PhotoBrowser>('pictureBrowser
 const pictureInput = useTemplateRef<HTMLInputElement>('pictureInput');
 
 let pageLeft: boolean = false;
+let paidBillDate: string = '';
 let untouchedTime: number = 0;
 
 const loadingError = ref<unknown | null>(null);
@@ -1145,6 +1150,13 @@ function init(): void {
             pageTypeAndMode.type === TransactionEditPageType.Transaction && (mode.value === TransactionEditPageMode.Edit || mode.value === TransactionEditPageMode.View)
         ), fromTransaction?.categoryId || initOptions.categoryId);
 
+        const bill = addByTemplateId.value && fromTransaction ? parseBill(fromTransaction.comment) : null;
+
+        if (bill && fromTransaction) {
+            paidBillDate = isPaymentOfBill(bill, today.value) ? bill.date : '';
+            transaction.value.comment = getCommentWithoutBill(fromTransaction.comment) || (fromTransaction as TransactionTemplate).name;
+        }
+
         if (pageTypeAndMode.type === TransactionEditPageType.Transaction && query['id'] && responses[4] instanceof Transaction) {
             if (fromTransaction && query['withTime'] && query['withTime'] === 'true') {
                 transaction.value.time = fromTransaction.time;
@@ -1266,6 +1278,11 @@ function save(afterAction: AfterSaveAction): void {
 
                 if (mode.value === TransactionEditPageMode.Add) {
                     saveCategoryUsage(savedTransaction.categoryId);
+                }
+
+                if (mode.value === TransactionEditPageMode.Add && addByTemplateId.value && paidBillDate) {
+                    setBillPaid(addByTemplateId.value, paidBillDate).catch(error => logger.error('failed to update the due date of the bill', error));
+                    paidBillDate = '';
                 }
 
                 if (mode.value === TransactionEditPageMode.Add && query['noTransactionDraft'] !== 'true' && !addByTemplateId.value && !duplicateFromId.value && !isDebtsHidden()) {

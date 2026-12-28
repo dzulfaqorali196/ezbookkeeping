@@ -187,6 +187,7 @@ export function useInstallmentBase() {
         getDisplayAmount,
         getDisplayDate,
         getDisplayMonth,
+        getDisplayShortMonth,
         getDisplayShortYearMonth,
         getDisplayDaysLeft,
         getPayUrl,
