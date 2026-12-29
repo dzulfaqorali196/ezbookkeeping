@@ -4,13 +4,15 @@
             <span class="savings-goal-title"><span>{{ row.name }}</span><b>{{ row.displayPercent }}</b></span>
             <span class="savings-goal-bar"><span :style="{ width: `${row.percent}%` }"></span></span>
             <span class="savings-goal-title"><small>{{ tt('format.misc.amountOfTotal', { amount: row.saved, total: row.target }) }}</small></span>
-            <small :class="{ 'savings-goal-reached': row.reached, 'spending-bad': row.late }">{{ row.description }}</small>
+            <small :class="{ 'savings-goal-reached': row.reached, 'spending-bad': row.late }"><mascot-image pose="thumb" v-if="row.reached" />{{ row.description }}</small>
         </component>
     </div>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from '@/locales/helpers.ts';
+import MascotImage from '../MascotImage.vue';
+
 import type { SavingsGoalRow } from '@/views/base/SavingsGoalBase.ts';
 
 defineProps<{
@@ -81,6 +83,14 @@ const { tt } = useI18n();
 }
 
 .savings-goals .savings-goal-reached {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     color: var(--sp-accent);
+}
+
+.savings-goals .savings-goal-reached > .mascot {
+    flex: 0 0 auto;
+    height: 48px;
 }
 </style>

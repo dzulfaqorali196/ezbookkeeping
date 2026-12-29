@@ -3,7 +3,7 @@
         <transition name="ask-panel">
             <section class="ask-panel" role="dialog" :aria-label="tt('Ask DIFI')" @keydown.esc="close" v-if="opened">
                 <header>
-                    <span class="ask-panel-face"><ask-mascot /></span>
+                    <span class="ask-panel-face"><mascot-image pose="face" /></span>
                     <b>{{ tt('Ask DIFI') }}</b>
                     <button type="button" :aria-label="tt('Clear')" @click="askStore.resetMessages()" v-if="askStore.messages.length">
                         <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
@@ -18,7 +18,7 @@
                 <ask-chat :linkable="linkable" :messages="askStore.messages" :asking="askStore.asking" :examples="getAskExamples()" @send="ask" @open="openLink">
                     <template #welcome>
                         <div class="ask-panel-welcome">
-                            <ask-mascot />
+                            <mascot-image pose="coin" />
                             <b>{{ tt('What do you want to know about your money?') }}</b>
                         </div>
                     </template>
@@ -26,7 +26,7 @@
                 <small class="ask-panel-notice">{{ tt('AI never sees your amounts') }}</small>
             </section>
         </transition>
-        <button type="button" class="ask-floating-button" :aria-label="tt('Ask DIFI')" @click="open" v-show="!opened"><ask-mascot /></button>
+        <button type="button" class="ask-floating-button" :aria-label="tt('Ask DIFI')" @click="open" v-show="!opened"><mascot-image pose="face" /></button>
     </div>
 </template>
 
@@ -34,7 +34,7 @@
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 
 import AskChat from './AskChat.vue';
-import AskMascot from './AskMascot.vue';
+import MascotImage from '../MascotImage.vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useAskPageBase } from '@/views/base/AskPageBase.ts';
@@ -145,9 +145,9 @@ defineExpose({ close });
     transform: scale(0.94);
 }
 
-.ask-floating .ask-floating-button svg {
-    width: 42px;
-    height: 42px;
+.ask-floating .ask-floating-button .mascot {
+    width: 46px;
+    height: 46px;
 }
 
 .ask-floating .ask-panel {
@@ -190,10 +190,9 @@ defineExpose({ close });
     font-size: 16px;
 }
 
-.ask-floating .ask-panel-face > svg {
-    display: block;
-    width: 34px;
-    height: 34px;
+.ask-floating .ask-panel-face > .mascot {
+    width: 36px;
+    height: 36px;
 }
 
 .ask-floating .ask-panel > header > button {
@@ -246,9 +245,9 @@ defineExpose({ close });
     text-align: center;
 }
 
-.ask-floating .ask-panel-welcome > svg {
-    flex: 0 1 104px;
-    width: 104px;
+.ask-floating .ask-panel-welcome > .mascot {
+    flex: 0 1 136px;
+    width: 136px;
     min-height: 0;
 }
 

@@ -206,7 +206,7 @@ export default defineConfig(() => {
                 },
                 injectManifest: {
                     globDirectory: 'dist/',
-                    globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,gif,tiff,bmp,ttf,woff,woff2,svg,eot}'],
+                    globPatterns: ['**/*.{js,css,html,ico,png,webp,jpg,jpeg,gif,tiff,bmp,ttf,woff,woff2,svg,eot}'],
                     globIgnores: [
                         'index.html',
                         'mobile.html',
@@ -273,7 +273,7 @@ export default defineConfig(() => {
 
                         let assetType = fileExt;
 
-                        if (/png|jpe?g|gif|tiff|bmp|ico/i.test(fileExt)) {
+                        if (/png|webp|jpe?g|gif|tiff|bmp|ico/i.test(fileExt)) {
                             assetType = 'img';
                         } else if (/ttf|woff|woff2|svg|eot/i.test(fileExt)) {
                             assetType = 'fonts';

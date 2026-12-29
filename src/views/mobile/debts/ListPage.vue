@@ -21,6 +21,7 @@
                 <div class="hero-row"><span>{{ tt('Total Debt') }}</span></div>
                 <div class="hero-amount">{{ displayTotal }}</div>
                 <div class="hero-row"><span>{{ tt('No debts, nice!') }}</span></div>
+                <mascot-image class="debt-free-mascot" pose="thumb" />
             </template>
             <template v-else>
                 <div class="hero-row"><span>{{ tt(lastMonth && payoff.finished ? 'Debt-free in' : (lastMonth ? 'Not paid off within 20 years' : 'Total Debt')) }}</span></div>
@@ -106,6 +107,7 @@ import { ref, computed, onMounted } from 'vue';
 import type { Router } from 'framework7/types';
 
 import DueInstallmentItem from './DueInstallmentItem.vue';
+import MascotImage from '@/components/common/MascotImage.vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, markScrolledPage } from '@/lib/ui/mobile.ts';
@@ -332,6 +334,11 @@ reload();
 
 .debt-page .debt-plan-link > .icon {
     flex: 0 0 auto;
+}
+
+.debt-page .debt-free-mascot {
+    height: 180px;
+    margin: 24px auto 0;
 }
 
 .debt-page .debt-shortage {
